@@ -177,14 +177,16 @@ resource "oci_core_instance" "glanalytics_instance" {
   preserve_boot_volume = false
 }
 
-# Cloudflare DNS Records
+# Cloudflare DNS Records (conditional)
 data "cloudflare_zone" "domain" {
-  name = var.cloudflare_zone_name
+  count = var.enable_cloudflare ? 1 : 0
+  name  = var.cloudflare_zone_name
 }
 
 # A record for main domain
 resource "cloudflare_record" "root" {
-  zone_id = data.cloudflare_zone.domain.id
+  count   = var.enable_cloudflare ? 1 : 0
+  zone_id = data.cloudflare_zone.domain[0].id
   name    = var.domain_name
   value   = oci_core_instance.glanalytics_instance.public_ip
   type    = "A"
@@ -194,7 +196,8 @@ resource "cloudflare_record" "root" {
 
 # A record for www subdomain
 resource "cloudflare_record" "www" {
-  zone_id = data.cloudflare_zone.domain.id
+  count   = var.enable_cloudflare ? 1 : 0
+  zone_id = data.cloudflare_zone.domain[0].id
   name    = "www.${var.domain_name}"
   value   = oci_core_instance.glanalytics_instance.public_ip
   type    = "A"

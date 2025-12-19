@@ -51,20 +51,29 @@ variable "cloudflare_api_token" {
   description = "Cloudflare API Token"
   type        = string
   sensitive   = true
+  default     = ""
 }
 
 variable "cloudflare_zone_name" {
   description = "Cloudflare Zone Name (e.g., example.com)"
   type        = string
+  default     = ""
 }
 
 variable "domain_name" {
   description = "Domain name for the application"
   type        = string
+  default     = "glanalytics.local"
 }
 
 variable "cloudflare_proxied" {
   description = "Whether to proxy through Cloudflare (enables DDoS protection, CDN)"
+  type        = bool
+  default     = true
+}
+
+variable "enable_cloudflare" {
+  description = "Enable Cloudflare DNS management (set to false to skip DNS setup)"
   type        = bool
   default     = true
 }

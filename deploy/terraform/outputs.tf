@@ -20,8 +20,11 @@ output "ssh_command" {
 
 output "cloudflare_dns_status" {
   description = "Cloudflare DNS records created"
-  value = {
-    root_record = cloudflare_record.root.hostname
-    www_record  = cloudflare_record.www.hostname
+  value = var.enable_cloudflare ? {
+    root_record = cloudflare_record.root[0].hostname
+    www_record  = cloudflare_record.www[0].hostname
+  } : {
+    root_record = "Cloudflare disabled - use IP address"
+    www_record  = "Cloudflare disabled - use IP address"
   }
 }
