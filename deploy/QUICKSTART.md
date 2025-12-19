@@ -7,12 +7,16 @@ Deploy GLAnalytics to Oracle Cloud Free Tier in 5 simple steps.
 1. **Oracle Cloud Account**: https://www.oracle.com/cloud/free/
 2. **Cloudflare Account**: https://www.cloudflare.com/ (add your domain)
 3. **Install tools**: `brew install terraform ansible` (macOS) or `apt install terraform ansible` (Linux)
+4. **Generate SSH Key**: `make generate-ssh-key` (creates PEM-format key for OCI)
 
 ## Deployment Steps
 
 ### 1. Setup Credentials (2 minutes)
 
 ```bash
+# Generate SSH key (PEM format for Oracle Cloud)
+make generate-ssh-key
+
 # Copy example file
 cp credentials.sh.example credentials.sh
 

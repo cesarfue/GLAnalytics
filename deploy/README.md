@@ -38,9 +38,15 @@ terraform --version
 ansible --version
 ```
 
-### 4. SSH Key Pair
+### 4. SSH Key Pair (PEM Format for Oracle Cloud)
 ```bash
-ssh-keygen -t rsa -b 4096 -f ~/.ssh/glanalytics_rsa
+# Option 1: Use the Makefile helper (recommended)
+make generate-ssh-key
+
+# Option 2: Manual generation
+ssh-keygen -t rsa -b 4096 -m PEM -f ~/.ssh/glanalytics_oci.pem -N ""
+
+# Note: The -m PEM flag is crucial for Oracle Cloud compatibility
 ```
 
 ## Quick Start

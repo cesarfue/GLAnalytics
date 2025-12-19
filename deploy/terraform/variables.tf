@@ -38,13 +38,13 @@ variable "instance_shape" {
 variable "ssh_public_key_path" {
   description = "Path to SSH public key"
   type        = string
-  default     = "~/.ssh/id_rsa.pub"
+  default     = "~/.ssh/glanalytics_oci.pem.pub"
 }
 
 variable "ssh_private_key_path" {
   description = "Path to SSH private key"
   type        = string
-  default     = "~/.ssh/id_rsa"
+  default     = "~/.ssh/glanalytics_oci.pem"
 }
 
 variable "cloudflare_api_token" {

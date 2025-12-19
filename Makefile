@@ -2,7 +2,7 @@
 	docker-build docker-up docker-down docker-logs docker-ps docker-clean \
 	terraform-init terraform-plan terraform-apply terraform-destroy terraform-output \
 	ansible-ping ansible-deploy ansible-check \
-	deploy-setup deploy-check deploy-full deploy-status
+	deploy-setup deploy-check deploy-full deploy-status generate-ssh-key
 
 help:
 	@echo "GLAnalytics - Available commands:"
@@ -57,6 +57,7 @@ help:
 	@echo "  make ansible-check    - Dry-run deployment (no changes)"
 	@echo ""
 	@echo "Deployment - Full Workflow:"
+	@echo "  make generate-ssh-key - Generate SSH key for Oracle Cloud (PEM format)"
 	@echo "  make deploy-setup     - Setup credentials and check prerequisites"
 	@echo "  make deploy-check     - Validate deployment configuration"
 	@echo "  make deploy-full      - Complete deployment (infrastructure + app)"
@@ -280,6 +281,34 @@ ansible-facts:
 # ============================================================================
 # Deployment Helpers
 # ============================================================================
+
+generate-ssh-key:
+	@echo "Generating SSH key for Oracle Cloud..."
+	@if [ -f ~/.ssh/glanalytics_oci.pem ]; then \
+		echo "⚠️  SSH key already exists at ~/.ssh/glanalytics_oci.pem"; \
+		echo "Delete it first if you want to generate a new one:"; \
+		echo "  rm ~/.ssh/glanalytics_oci.pem*"; \
+		exit 1; \
+	fi
+	@ssh-keygen -t rsa -b 4096 -m PEM -f ~/.ssh/glanalytics_oci.pem -N "" -C "glanalytics-oci-key"
+	@chmod 600 ~/.ssh/glanalytics_oci.pem
+	@chmod 644 ~/.ssh/glanalytics_oci.pem.pub
+	@echo ""
+	@echo "✓ SSH key generated successfully!"
+	@echo ""
+	@echo "Private key: ~/.ssh/glanalytics_oci.pem"
+	@echo "Public key:  ~/.ssh/glanalytics_oci.pem.pub"
+	@echo ""
+	@echo "📋 Copy this public key to Oracle Cloud:"
+	@echo "════════════════════════════════════════"
+	@cat ~/.ssh/glanalytics_oci.pem.pub
+	@echo "════════════════════════════════════════"
+	@echo ""
+	@echo "Next steps:"
+	@echo "1. Go to Oracle Cloud Console"
+	@echo "2. Navigate to Compute > Instances > Create Instance"
+	@echo "3. Paste the public key above in 'SSH Keys' section"
+	@echo "4. Or use 'make deploy-setup' to continue deployment"
 
 deploy-setup:
 	@echo "Deployment Setup Wizard"
