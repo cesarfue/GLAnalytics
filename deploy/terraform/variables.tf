@@ -36,9 +36,9 @@ variable "instance_shape" {
 }
 
 variable "ssh_public_key_path" {
-  description = "Path to SSH public key"
+  description = "Path to SSH public key (must have .pem extension for Oracle Cloud)"
   type        = string
-  default     = "~/.ssh/glanalytics_oci.pem.pub"
+  default     = "~/.ssh/glanalytics_oci_public.pem"
 }
 
 variable "ssh_private_key_path" {

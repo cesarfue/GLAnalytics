@@ -293,16 +293,21 @@ generate-ssh-key:
 	@ssh-keygen -t rsa -b 4096 -m PEM -f ~/.ssh/glanalytics_oci.pem -N "" -C "glanalytics-oci-key"
 	@chmod 600 ~/.ssh/glanalytics_oci.pem
 	@chmod 644 ~/.ssh/glanalytics_oci.pem.pub
+	@cp ~/.ssh/glanalytics_oci.pem.pub ~/.ssh/glanalytics_oci_public.pem
+	@chmod 644 ~/.ssh/glanalytics_oci_public.pem
 	@echo ""
 	@echo "✓ SSH key generated successfully!"
 	@echo ""
 	@echo "Private key: ~/.ssh/glanalytics_oci.pem"
-	@echo "Public key:  ~/.ssh/glanalytics_oci.pem.pub"
+	@echo "Public key:  ~/.ssh/glanalytics_oci_public.pem (Oracle Cloud format)"
+	@echo "             ~/.ssh/glanalytics_oci.pem.pub (standard format)"
 	@echo ""
 	@echo "📋 Copy this public key to Oracle Cloud:"
 	@echo "════════════════════════════════════════"
-	@cat ~/.ssh/glanalytics_oci.pem.pub
+	@cat ~/.ssh/glanalytics_oci_public.pem
 	@echo "════════════════════════════════════════"
+	@echo ""
+	@echo "Note: Oracle Cloud requires public key file to have .pem extension"
 	@echo ""
 	@echo "Next steps:"
 	@echo "1. Go to Oracle Cloud Console"
