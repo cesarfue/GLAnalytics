@@ -105,17 +105,21 @@ async function importTransactions() {
               const codeMatch = categoryName.match(/^(\d+)/);
               const code = codeMatch ? codeMatch[1] : categoryName.substring(0, 10);
 
+              // Extraire le libellé sans le code (format: "701 - Ventes" -> "Ventes")
+              const labelMatch = categoryName.match(/^\d+\s*-\s*(.+)$/);
+              const label = labelMatch ? labelMatch[1].trim() : categoryName;
+
               // Déterminer le type basé sur le code (6xxx = dépense, 7xxx = recette)
               const isExpense = code.startsWith('6');
 
               category = categoryRepository.create({
                 code: code,
-                label: categoryName,
+                label: label,
                 type: isExpense ? CategoryType.EXPENSE : CategoryType.REVENUE,
               });
 
               category = await categoryRepository.save(category);
-              console.log(`Created category: ${category.label} (${category.type})`);
+              console.log(`Created category: ${category.code} - ${category.label} (${category.type})`);
             }
           }
 

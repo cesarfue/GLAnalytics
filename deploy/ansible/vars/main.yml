@@ -1,0 +1,21 @@
+---
+# Application Configuration
+app_name: glanalytics
+app_dir: /opt/{{ app_name }}
+app_user: ubuntu
+app_group: ubuntu
+
+# Docker Configuration
+docker_compose_version: "2.23.0"
+
+# Nginx Configuration
+nginx_port_http: 80
+nginx_port_https: 443
+
+# Application Ports
+backend_port: 3000
+frontend_port: 8080
+
+# SSL Configuration
+ssl_email: "{{ lookup('env', 'SSL_EMAIL') }}"
+ssl_staging: false  # Set to true for testing

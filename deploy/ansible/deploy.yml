@@ -1,0 +1,31 @@
+---
+- name: Deploy GLAnalytics Application
+  hosts: glanalytics
+  become: yes
+  vars_files:
+    - vars/main.yml
+
+  pre_tasks:
+    - name: Wait for cloud-init to finish
+      wait_for:
+        path: /var/lib/cloud/instance/boot-finished
+        timeout: 600
+
+    - name: Update apt cache
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+  roles:
+    - docker-setup
+    - nginx-setup
+    - ssl-setup
+    - app-deploy
+
+  post_tasks:
+    - name: Display deployment information
+      debug:
+        msg:
+          - "Deployment completed successfully!"
+          - "Application URL: https://{{ domain_name }}"
+          - "Backend API: https://{{ domain_name }}/api"

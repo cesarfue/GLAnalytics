@@ -1,0 +1,51 @@
+---
+- name: Install Certbot and dependencies
+  apt:
+    name:
+      - certbot
+      - python3-certbot-nginx
+    state: present
+
+- name: Create certbot webroot directory
+  file:
+    path: /var/www/certbot
+    state: directory
+    owner: www-data
+    group: www-data
+    mode: '0755'
+
+- name: Check if SSL certificate exists
+  stat:
+    path: /etc/letsencrypt/live/{{ domain_name }}/fullchain.pem
+  register: ssl_cert
+
+- name: Stop Nginx temporarily for initial certificate
+  systemd:
+    name: nginx
+    state: stopped
+  when: not ssl_cert.stat.exists
+
+- name: Obtain SSL certificate
+  command: >
+    certbot certonly --standalone
+    --non-interactive
+    --agree-tos
+    --email {{ ssl_email }}
+    {% if ssl_staging %}--staging{% endif %}
+    -d {{ domain_name }}
+    -d www.{{ domain_name }}
+  when: not ssl_cert.stat.exists
+
+- name: Start Nginx after certificate
+  systemd:
+    name: nginx
+    state: started
+  when: not ssl_cert.stat.exists
+
+- name: Set up automatic certificate renewal
+  cron:
+    name: "Renew Let's Encrypt certificates"
+    minute: "0"
+    hour: "3"
+    job: "certbot renew --quiet --post-hook 'systemctl reload nginx'"
+    user: root

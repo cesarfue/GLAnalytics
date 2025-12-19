@@ -23,7 +23,8 @@
     "migration:run": "npm run typeorm -- migration:run -d src/config/typeorm.config.ts",
     "migration:revert": "npm run typeorm -- migration:revert -d src/config/typeorm.config.ts",
     "seed": "ts-node src/seed.ts",
-    "import:csv": "ts-node src/import-transactions.ts"
+    "import:csv": "ts-node src/import-transactions.ts",
+    "cleanup:categories": "ts-node src/cleanup-categories.ts"
   },
   "dependencies": {
     "@nestjs/common": "^10.0.0",

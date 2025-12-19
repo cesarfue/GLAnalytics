@@ -1,0 +1,76 @@
+variable "oci_tenancy_ocid" {
+  description = "OCI Tenancy OCID"
+  type        = string
+}
+
+variable "oci_user_ocid" {
+  description = "OCI User OCID"
+  type        = string
+}
+
+variable "oci_fingerprint" {
+  description = "OCI API Key Fingerprint"
+  type        = string
+}
+
+variable "oci_private_key_path" {
+  description = "Path to OCI API Private Key"
+  type        = string
+}
+
+variable "oci_region" {
+  description = "OCI Region"
+  type        = string
+  default     = "us-ashburn-1"
+}
+
+variable "oci_compartment_ocid" {
+  description = "OCI Compartment OCID"
+  type        = string
+}
+
+variable "instance_shape" {
+  description = "Instance shape (Always Free: VM.Standard.A1.Flex)"
+  type        = string
+  default     = "VM.Standard.A1.Flex"
+}
+
+variable "ssh_public_key_path" {
+  description = "Path to SSH public key"
+  type        = string
+  default     = "~/.ssh/id_rsa.pub"
+}
+
+variable "ssh_private_key_path" {
+  description = "Path to SSH private key"
+  type        = string
+  default     = "~/.ssh/id_rsa"
+}
+
+variable "cloudflare_api_token" {
+  description = "Cloudflare API Token"
+  type        = string
+  sensitive   = true
+}
+
+variable "cloudflare_zone_name" {
+  description = "Cloudflare Zone Name (e.g., example.com)"
+  type        = string
+}
+
+variable "domain_name" {
+  description = "Domain name for the application"
+  type        = string
+}
+
+variable "cloudflare_proxied" {
+  description = "Whether to proxy through Cloudflare (enables DDoS protection, CDN)"
+  type        = bool
+  default     = true
+}
+
+variable "jwt_secret" {
+  description = "JWT Secret for application"
+  type        = string
+  sensitive   = true
+}

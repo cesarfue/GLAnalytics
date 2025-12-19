@@ -1,0 +1,82 @@
+---
+- name: Create application subdirectories
+  file:
+    path: "{{ app_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0755'
+  loop:
+    - backend
+    - frontend
+    - data
+
+- name: Copy backend files
+  synchronize:
+    src: "{{ playbook_dir }}/../../backend/"
+    dest: "{{ app_dir }}/backend/"
+    delete: yes
+    rsync_opts:
+      - "--exclude=node_modules"
+      - "--exclude=dist"
+      - "--exclude=.git"
+      - "--exclude=data/*.db"
+  become_user: "{{ app_user }}"
+
+- name: Copy frontend files
+  synchronize:
+    src: "{{ playbook_dir }}/../../frontend/"
+    dest: "{{ app_dir }}/frontend/"
+    delete: yes
+    rsync_opts:
+      - "--exclude=node_modules"
+      - "--exclude=build"
+      - "--exclude=.git"
+  become_user: "{{ app_user }}"
+
+- name: Copy docker-compose file
+  template:
+    src: docker-compose.yml.j2
+    dest: "{{ app_dir }}/docker-compose.yml"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0644'
+
+- name: Create .env file
+  template:
+    src: env.j2
+    dest: "{{ app_dir }}/.env"
+    owner: "{{ app_user }}"
+    group: "{{ app_group }}"
+    mode: '0600'
+
+- name: Stop existing containers
+  community.docker.docker_compose:
+    project_src: "{{ app_dir }}"
+    state: absent
+  become_user: "{{ app_user }}"
+  ignore_errors: yes
+
+- name: Build and start Docker containers
+  community.docker.docker_compose:
+    project_src: "{{ app_dir }}"
+    build: yes
+    pull: yes
+    state: present
+  become_user: "{{ app_user }}"
+
+- name: Wait for backend to be healthy
+  uri:
+    url: "http://localhost:{{ backend_port }}/api"
+    status_code: 200
+  register: result
+  until: result.status == 200
+  retries: 30
+  delay: 10
+
+- name: Initialize database if needed
+  community.docker.docker_container_exec:
+    container: glanalytics-backend
+    command: npm run seed
+  become_user: "{{ app_user }}"
+  ignore_errors: yes
