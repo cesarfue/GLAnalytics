@@ -20,9 +20,15 @@ export const CashFlow: React.FC = () => {
   const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [currentBalance, setCurrentBalance] = useState<number>(0);
 
   useEffect(() => {
     loadData();
+    // Charger le solde actuel depuis le localStorage
+    const savedBalance = localStorage.getItem('currentBankBalance');
+    if (savedBalance) {
+      setCurrentBalance(parseFloat(savedBalance));
+    }
   }, []);
 
   const loadData = async () => {
@@ -58,7 +64,7 @@ export const CashFlow: React.FC = () => {
     : transactions;
 
   // Calculer les lignes et colonnes
-  const { rows, rowGroups, months, monthlyTotals } = React.useMemo(() => {
+  const { rows, rowGroups, months, monthlyTotals, monthlyBalances } = React.useMemo(() => {
     const monthSet = new Set<string>();
     const rowsMap = new Map<string, MonthlyRow>();
 
@@ -174,13 +180,25 @@ export const CashFlow: React.FC = () => {
       totals.set(month, { expense: monthExpense, income: monthIncome });
     });
 
+    // Calculer le solde cumulé mois par mois en partant du solde actuel
+    const balances = new Map<string, number>();
+    let runningBalance = currentBalance;
+    sortedMonths.forEach(month => {
+      const monthTotals = totals.get(month);
+      if (monthTotals) {
+        runningBalance = runningBalance + monthTotals.income - monthTotals.expense;
+        balances.set(month, runningBalance);
+      }
+    });
+
     return {
       rows: allRows,
       rowGroups,
       months: sortedMonths,
       monthlyTotals: totals,
+      monthlyBalances: balances,
     };
-  }, [filteredTransactions, projects]);
+  }, [filteredTransactions, projects, currentBalance]);
 
   if (isLoading) {
     return (
@@ -426,20 +444,19 @@ export const CashFlow: React.FC = () => {
                     })}
                   </tr>
 
-                  {/* Ligne de solde */}
+                  {/* Ligne de solde cumulé */}
                   <tr className="bg-blue-50 font-bold">
-                    <td className="py-3 px-3 sticky left-0 bg-blue-50">SOLDE</td>
+                    <td className="py-3 px-3 sticky left-0 bg-blue-50">SOLDE CUMULÉ</td>
                     {months.map((month) => {
-                      const total = monthlyTotals.get(month);
-                      const balance = total ? total.income - total.expense : 0;
+                      const balance = monthlyBalances.get(month);
                       return (
                         <td
                           key={month}
                           className={`py-3 px-3 text-right text-lg ${
-                            balance >= 0 ? 'text-blue-600' : 'text-orange-600'
+                            balance !== undefined && balance >= 0 ? 'text-blue-600' : 'text-orange-600'
                           }`}
                         >
-                          {total ? formatCurrency(balance) : '-'}
+                          {balance !== undefined ? formatCurrency(balance) : formatCurrency(currentBalance)}
                         </td>
                       );
                     })}

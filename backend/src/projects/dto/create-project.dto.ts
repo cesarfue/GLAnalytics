@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsNumber, IsOptional, IsEnum } from 'class-validator';
+import { IsString, IsNotEmpty, IsNumber, IsOptional, IsEnum, IsDateString } from 'class-validator';
 import { ProjectStatus } from '../entities/project.entity';
 
 export class CreateProjectDto {
@@ -16,4 +16,8 @@ export class CreateProjectDto {
   @IsEnum(ProjectStatus)
   @IsOptional()
   status?: ProjectStatus;
+
+  @IsDateString()
+  @IsOptional()
+  forecastStartDate?: string;
 }

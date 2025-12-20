@@ -196,10 +196,11 @@ export const Transactions: React.FC = () => {
 
   // Filtrer et calculer les soldes pour chaque transaction
   const transactionsWithCalculatedBalance = React.useMemo(() => {
-    // Filtrer uniquement les transactions planifiées (celles qui ont un label)
-    // Et selon le statut de validation (completed)
+    // Filtrer les transactions planifiées et prévisionnelles
+    // Pour les planifiées: filtrer selon le statut de validation (completed)
+    // Pour les prévisionnelles: toujours les afficher
     let filtered = transactions.filter(
-      (t) => t.kind === "planned" && t.completed === showCompleted,
+      (t) => t.kind === "forecast" || (t.kind === "planned" && t.completed === showCompleted),
     );
 
     // Filtrer selon la recherche
@@ -566,6 +567,9 @@ export const Transactions: React.FC = () => {
                   Date
                 </th>
                 <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                  Type
+                </th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700">
                   Catégorie
                 </th>
                 <th className="text-left py-3 px-4 font-semibold text-gray-700">
@@ -591,8 +595,8 @@ export const Transactions: React.FC = () => {
             <tbody>
               {transactionsWithCalculatedBalance.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="text-center py-8 text-gray-500">
-                    Aucune transaction planifiée. Créez-en une pour commencer.
+                  <td colSpan={9} className="text-center py-8 text-gray-500">
+                    Aucune transaction. Créez-en une pour commencer.
                   </td>
                 </tr>
               ) : (
@@ -603,6 +607,15 @@ export const Transactions: React.FC = () => {
                   >
                     <td className="py-3 px-4 text-sm">
                       {formatDate(transaction.date)}
+                    </td>
+                    <td className="py-3 px-4 text-sm">
+                      <span className={`px-2 py-1 rounded text-xs font-medium ${
+                        transaction.kind === 'forecast'
+                          ? 'bg-blue-100 text-blue-700'
+                          : 'bg-green-100 text-green-700'
+                      }`}>
+                        {transaction.kind === 'forecast' ? 'Prévisionnel' : 'Planifié'}
+                      </span>
                     </td>
                     <td className="py-3 px-4 text-sm">
                       {transaction.category}

@@ -25,6 +25,9 @@ export class Project {
   })
   status: ProjectStatus;
 
+  @Column({ type: 'date', nullable: true })
+  forecastStartDate: Date;
+
   @CreateDateColumn()
   createdAt: Date;
 

@@ -2,7 +2,8 @@
 	docker-build docker-up docker-down docker-logs docker-ps docker-clean \
 	terraform-init terraform-plan terraform-apply terraform-retry terraform-destroy terraform-output \
 	ansible-ping ansible-deploy ansible-check \
-	deploy-setup deploy-check deploy-full deploy-status generate-ssh-key
+	deploy-setup deploy-check deploy-full deploy-status generate-ssh-key \
+	cleanup-categories reset-transactions
 
 help:
 	@echo "GLAnalytics - Available commands:"
@@ -18,8 +19,10 @@ help:
 	@echo "  make dev-frontend     - Run frontend in development mode"
 	@echo ""
 	@echo "Database:"
-	@echo "  make seed             - Seed database with initial data"
-	@echo "  make import-csv       - Import transactions from CSV file"
+	@echo "  make seed                - Seed database with initial data"
+	@echo "  make import-csv          - Import transactions from CSV file"
+	@echo "  make reset-transactions  - Erase all transactions and reimport from CSV"
+	@echo "  make cleanup-categories  - Clean up duplicate categories"
 	@echo ""
 	@echo "Build:"
 	@echo "  make build            - Build both backend and frontend for production"
@@ -432,3 +435,15 @@ deploy-logs-frontend:
 cleanup-categories:
 	@echo "Cleaning up duplicate categories..."
 	cd backend && npm run cleanup:categories
+
+reset-transactions:
+	@echo "⚠️  WARNING: This will erase ALL transactions and reimport from CSV!"
+	@echo "Press Enter to continue or Ctrl+C to cancel..."
+	@read confirm
+	@echo "Removing database..."
+	rm -f backend/data/*.db
+	@echo "Recreating database schema..."
+	cd backend && npm run seed
+	@echo "Importing transactions from CSV..."
+	cd backend && npm run import:csv
+	@echo "✓ Database reset and transactions reimported successfully!"

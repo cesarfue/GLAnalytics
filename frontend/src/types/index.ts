@@ -29,6 +29,17 @@ export interface Project {
   paheko_id?: number;
   year: number;
   status: 'active' | 'archived';
+  forecastStartDate?: string; // Date de début pour les budgets prévisionnels
+}
+
+export interface BudgetSnapshot {
+  id: number;
+  projectId: number;
+  name: string;
+  createdBy: User;
+  createdById: number;
+  createdAt: string;
+  snapshotData: string; // JSON des budgets prévisionnels
 }
 
 export interface Category {
