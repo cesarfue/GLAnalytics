@@ -1,6 +1,6 @@
 .PHONY: help install install-backend install-frontend dev dev-backend dev-frontend build build-backend build-frontend seed clean test start-backend start-frontend stop \
 	docker-build docker-up docker-down docker-logs docker-ps docker-clean \
-	terraform-init terraform-plan terraform-apply terraform-destroy terraform-output \
+	terraform-init terraform-plan terraform-apply terraform-retry terraform-destroy terraform-output \
 	ansible-ping ansible-deploy ansible-check \
 	deploy-setup deploy-check deploy-full deploy-status generate-ssh-key
 
@@ -48,6 +48,7 @@ help:
 	@echo "  make terraform-init   - Initialize Terraform"
 	@echo "  make terraform-plan   - Preview infrastructure changes"
 	@echo "  make terraform-apply  - Deploy infrastructure to Oracle Cloud"
+	@echo "  make terraform-retry  - Auto-retry deployment until capacity available"
 	@echo "  make terraform-output - Show infrastructure outputs (IP, domain, etc.)"
 	@echo "  make terraform-destroy- Destroy infrastructure (WARNING!)"
 	@echo ""
@@ -223,6 +224,10 @@ terraform-apply:
 terraform-apply-auto:
 	@echo "Auto-applying Terraform changes (no confirmation)..."
 	@bash -c 'source credentials.sh && cd deploy/terraform && terraform apply -auto-approve'
+
+terraform-retry:
+	@echo "Retrying Terraform deployment until capacity available..."
+	@./deploy/retry-deploy.sh
 
 terraform-output:
 	@echo "Terraform outputs:"

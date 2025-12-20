@@ -149,10 +149,13 @@ resource "oci_core_instance" "glanalytics_instance" {
   display_name        = "glanalytics-server"
   shape               = var.instance_shape
 
-  # Always Free tier shape config
-  shape_config {
-    ocpus         = 1
-    memory_in_gbs = 6
+  # Shape config only for flexible shapes (ending with .Flex)
+  dynamic "shape_config" {
+    for_each = length(regexall("\\.Flex$", var.instance_shape)) > 0 ? [1] : []
+    content {
+      ocpus         = 1
+      memory_in_gbs = 6
+    }
   }
 
   create_vnic_details {
