@@ -15,6 +15,8 @@ interface CategorySummary {
   transactionIds: number[];
 }
 
+type ViewMode = 'comptable' | 'pole';
+
 export const Budgets: React.FC = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [projects, setProjects] = useState<Project[]>([]);
@@ -28,8 +30,8 @@ export const Budgets: React.FC = () => {
   const [snapshotName, setSnapshotName] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [transactionType, setTransactionType] = useState<'expense' | 'revenue'>('expense');
-  const [editingCell, setEditingCell] = useState<{ category: string; type: 'expense' | 'revenue' } | null>(null);
-  const [editAmount, setEditAmount] = useState<string>('');
+  const [viewMode, setViewMode] = useState<ViewMode>('comptable');
+  const [editingTransactions, setEditingTransactions] = useState<number[]>([]);
   const [formData, setFormData] = useState<CreateTransactionDto>({
     date: new Date().toISOString().split('T')[0],
     balance: 0,
@@ -146,19 +148,33 @@ export const Budgets: React.FC = () => {
     }).format(value);
   };
 
-  const handleAddExpense = (category: string, type: 'expense' | 'revenue') => {
+  const handleModify = (transactionIds: number[], type: 'expense' | 'revenue') => {
     const selectedProject = projects.find(p => p.id === selectedProjectId);
     const projectDate = selectedProject?.forecastStartDate || new Date().toISOString().split('T')[0];
 
-    setSelectedCategory(category);
+    // Get the first transaction to populate the form
+    const firstTransaction = transactions.find(t => t.id === transactionIds[0]);
+
+    if (!firstTransaction) return;
+
+    setEditingTransactions(transactionIds);
+    setSelectedCategory(firstTransaction.category);
     setTransactionType(type);
+
+    // Calculate total amount for all transactions being edited
+    const totalAmount = transactions
+      .filter(t => transactionIds.includes(t.id))
+      .reduce((sum, t) => sum + (type === 'expense' ? t.expense : t.income), 0);
+
     setFormData({
-      date: projectDate,
+      date: firstTransaction.date || projectDate,
       balance: 0,
-      income: type === 'revenue' ? 0 : 0,
-      expense: type === 'expense' ? 0 : 0,
-      category: category,
-      projectId: selectedProjectId || undefined,
+      income: type === 'revenue' ? totalAmount : 0,
+      expense: type === 'expense' ? totalAmount : 0,
+      category: firstTransaction.category,
+      projectId: firstTransaction.projectId || selectedProjectId || undefined,
+      label: firstTransaction.label,
+      pole: firstTransaction.pole,
     });
     setIsModalOpen(true);
   };
@@ -168,22 +184,37 @@ export const Budgets: React.FC = () => {
     setError('');
 
     try {
-      // Check if a forecast transaction already exists for this category and project
-      const existingTransaction = filteredTransactions.find(
-        t => t.category === formData.category && t.kind === 'forecast'
-      );
+      if (editingTransactions.length > 0) {
+        // Editing mode: delete all transactions being edited and create new one(s)
+        for (const transactionId of editingTransactions) {
+          await transactionsService.delete(transactionId);
+        }
 
-      if (existingTransaction) {
-        // Update existing transaction
-        const updateData = {
-          ...formData,
-          expense: transactionType === 'expense' ? formData.expense : existingTransaction.expense,
-          income: transactionType === 'revenue' ? formData.income : existingTransaction.income,
-        };
-        await transactionsService.update(existingTransaction.id, updateData);
+        // Create new transaction with updated amount (if not zero)
+        const amount = transactionType === 'expense' ? formData.expense : formData.income;
+        if (amount && amount > 0) {
+          await transactionsService.create(formData);
+        }
+
+        setEditingTransactions([]);
       } else {
-        // Create new transaction
-        await transactionsService.create(formData);
+        // Adding new transaction
+        const existingTransaction = filteredTransactions.find(
+          t => t.category === formData.category && t.kind === 'forecast'
+        );
+
+        if (existingTransaction) {
+          // Update existing transaction
+          const updateData = {
+            ...formData,
+            expense: transactionType === 'expense' ? formData.expense : existingTransaction.expense,
+            income: transactionType === 'revenue' ? formData.income : existingTransaction.income,
+          };
+          await transactionsService.update(existingTransaction.id, updateData);
+        } else {
+          // Create new transaction
+          await transactionsService.create(formData);
+        }
       }
 
       setIsModalOpen(false);
@@ -203,6 +234,7 @@ export const Budgets: React.FC = () => {
 
   const handleCloseModal = () => {
     setIsModalOpen(false);
+    setEditingTransactions([]);
     setFormData({
       date: new Date().toISOString().split('T')[0],
       balance: 0,
@@ -211,82 +243,6 @@ export const Budgets: React.FC = () => {
       category: '',
       projectId: undefined,
     });
-  };
-
-  const handleDoubleClick = (summary: CategorySummary, type: 'expense' | 'revenue') => {
-    setEditingCell({ category: summary.category, type });
-    setEditAmount(summary.amount.toString());
-  };
-
-  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setEditAmount(e.target.value);
-  };
-
-  const handleAmountBlur = async () => {
-    if (!editingCell) return;
-
-    const newAmount = parseFloat(editAmount) || 0;
-    const { category, type } = editingCell;
-
-    // Find ALL existing forecast transactions for this category (there might be duplicates)
-    const existingTransactions = filteredTransactions.filter(
-      t => t.category === category && t.kind === 'forecast'
-    );
-
-    // Calculate the current total amount for this category
-    const currentAmount = existingTransactions.reduce((sum, t) => {
-      return sum + (type === 'expense' ? t.expense : t.income);
-    }, 0);
-
-    if (currentAmount === newAmount) {
-      // No change, just close the editor
-      setEditingCell(null);
-      setEditAmount('');
-      return;
-    }
-
-    try {
-      // Preserve the project ID and date from the existing transactions
-      const preservedProjectId = existingTransactions[0]?.projectId || selectedProjectId || undefined;
-      const preservedDate = existingTransactions[0]?.date ||
-        projects.find(p => p.id === preservedProjectId)?.forecastStartDate ||
-        new Date().toISOString().split('T')[0];
-
-      // Delete all existing forecast transactions for this category
-      for (const transaction of existingTransactions) {
-        await transactionsService.delete(transaction.id);
-      }
-
-      // Create a single new transaction with the new amount (if not zero)
-      if (newAmount > 0) {
-        const createData: CreateTransactionDto = {
-          date: preservedDate,
-          balance: 0,
-          expense: type === 'expense' ? newAmount : 0,
-          income: type === 'revenue' ? newAmount : 0,
-          category: category,
-          projectId: preservedProjectId,
-        };
-        await transactionsService.create(createData);
-      }
-
-      await loadData();
-      setEditingCell(null);
-      setEditAmount('');
-    } catch (err: any) {
-      setError(err.response?.data?.message || 'Échec de la mise à jour du montant');
-      setEditingCell(null);
-      setEditAmount('');
-    }
-  };
-
-  const handleAmountKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      handleAmountBlur();
-    } else if (e.key === 'Escape') {
-      setEditingCell(null);
-      setEditAmount('');
-    }
   };
 
   const filteredTransactions = selectedProjectId
@@ -340,6 +296,30 @@ export const Budgets: React.FC = () => {
     const totalRevenues = revenueCategories.reduce((sum, cat) => sum + cat.amount, 0);
 
     return { expenseCategories, revenueCategories, totalExpenses, totalRevenues };
+  }, [filteredTransactions]);
+
+  // Vue par pôle - transactions individuelles groupées par pôle
+  const { expensesByPole, revenuesByPole } = React.useMemo(() => {
+    const expensesByPole = new Map<string, Transaction[]>();
+    const revenuesByPole = new Map<string, Transaction[]>();
+
+    filteredTransactions.forEach(transaction => {
+      const pole = transaction.pole || 'Sans pôle';
+
+      if (transaction.expense > 0) {
+        const existing = expensesByPole.get(pole) || [];
+        existing.push(transaction);
+        expensesByPole.set(pole, existing);
+      }
+
+      if (transaction.income > 0) {
+        const existing = revenuesByPole.get(pole) || [];
+        existing.push(transaction);
+        revenuesByPole.set(pole, existing);
+      }
+    });
+
+    return { expensesByPole, revenuesByPole };
   }, [filteredTransactions]);
 
   const balance = totalRevenues - totalExpenses;
@@ -402,6 +382,32 @@ export const Budgets: React.FC = () => {
             </Button>
           </div>
 
+          <div className="flex items-center gap-4 pt-2 border-t">
+            <label className="font-medium text-gray-700">Vue :</label>
+            <div className="flex gap-2">
+              <button
+                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                  viewMode === 'comptable'
+                    ? 'bg-primary-600 text-white'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+                onClick={() => setViewMode('comptable')}
+              >
+                Vue Comptable
+              </button>
+              <button
+                className={`px-4 py-2 rounded-lg font-medium transition-colors ${
+                  viewMode === 'pole'
+                    ? 'bg-primary-600 text-white'
+                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                }`}
+                onClick={() => setViewMode('pole')}
+              >
+                Vue par Pôle
+              </button>
+            </div>
+          </div>
+
           {selectedProjectId && (
             <div className="flex items-center gap-4 pt-2 border-t">
               <label className="font-medium text-gray-700">Sauvegardes :</label>
@@ -458,119 +464,237 @@ export const Budgets: React.FC = () => {
         </Card>
       </div>
 
-      <div className="grid grid-cols-2 gap-6">
-        {/* Dépenses */}
-        <Card title="Dépenses prévisionnelles">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b-2 border-gray-300">
-                  <th className="text-left py-3 px-4 font-semibold text-gray-700">Catégorie</th>
-                  <th className="text-right py-3 px-4 font-semibold text-gray-700">Montant prévisionnel</th>
-                </tr>
-              </thead>
-              <tbody>
-                {expenseCategories.length === 0 ? (
-                  <tr>
-                    <td colSpan={2} className="text-center py-8 text-gray-500">
-                      Aucune dépense prévisionnelle
-                    </td>
+      {viewMode === 'comptable' ? (
+        <div className="grid grid-cols-2 gap-6">
+          {/* Vue Comptable - Dépenses */}
+          <Card title="Dépenses prévisionnelles">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b-2 border-gray-300">
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Catégorie</th>
+                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Montant prévisionnel</th>
+                    <th className="text-center py-3 px-4 font-semibold text-gray-700">Action</th>
                   </tr>
-                ) : (
-                  <>
-                    {expenseCategories.map((summary) => (
-                      <tr key={summary.category} className="border-b border-gray-100 hover:bg-gray-50">
-                        <td className="py-3 px-4 font-medium">{summary.category}</td>
-                        <td
-                          className="py-3 px-4 text-right font-semibold text-red-700 text-lg cursor-pointer hover:bg-gray-100"
-                          onDoubleClick={() => handleDoubleClick(summary, 'expense')}
-                        >
-                          {editingCell?.category === summary.category && editingCell?.type === 'expense' ? (
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={editAmount}
-                              onChange={handleAmountChange}
-                              onBlur={handleAmountBlur}
-                              onKeyDown={handleAmountKeyDown}
-                              className="w-full text-right px-2 py-1 border border-blue-500 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
-                              autoFocus
-                            />
-                          ) : (
-                            formatCurrency(summary.amount)
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                    <tr className="border-t-2 border-gray-300 bg-red-50 font-semibold">
-                      <td className="py-3 px-4">TOTAL DÉPENSES</td>
-                      <td className="py-3 px-4 text-right text-xl text-red-700">
-                        {formatCurrency(totalExpenses)}
+                </thead>
+                <tbody>
+                  {expenseCategories.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="text-center py-8 text-gray-500">
+                        Aucune dépense prévisionnelle
                       </td>
                     </tr>
-                  </>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                  ) : (
+                    <>
+                      {expenseCategories.map((summary) => (
+                        <tr key={summary.category} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="py-3 px-4 font-medium">{summary.category}</td>
+                          <td className="py-3 px-4 text-right font-semibold text-red-700 text-lg">
+                            {formatCurrency(summary.amount)}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <Button
+                              variant="secondary"
+                              onClick={() => handleModify(summary.transactionIds, 'expense')}
+                            >
+                              Modifier
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                      <tr className="border-t-2 border-gray-300 bg-red-50 font-semibold">
+                        <td className="py-3 px-4">TOTAL DÉPENSES</td>
+                        <td className="py-3 px-4 text-right text-xl text-red-700">
+                          {formatCurrency(totalExpenses)}
+                        </td>
+                        <td></td>
+                      </tr>
+                    </>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
 
-        {/* Recettes */}
-        <Card title="Recettes prévisionnelles">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b-2 border-gray-300">
-                  <th className="text-left py-3 px-4 font-semibold text-gray-700">Catégorie</th>
-                  <th className="text-right py-3 px-4 font-semibold text-gray-700">Montant prévisionnel</th>
-                </tr>
-              </thead>
-              <tbody>
-                {revenueCategories.length === 0 ? (
-                  <tr>
-                    <td colSpan={2} className="text-center py-8 text-gray-500">
-                      Aucune recette prévisionnelle
-                    </td>
+          {/* Vue Comptable - Recettes */}
+          <Card title="Recettes prévisionnelles">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b-2 border-gray-300">
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Catégorie</th>
+                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Montant prévisionnel</th>
+                    <th className="text-center py-3 px-4 font-semibold text-gray-700">Action</th>
                   </tr>
-                ) : (
-                  <>
-                    {revenueCategories.map((summary) => (
-                      <tr key={summary.category} className="border-b border-gray-100 hover:bg-gray-50">
-                        <td className="py-3 px-4 font-medium">{summary.category}</td>
-                        <td
-                          className="py-3 px-4 text-right font-semibold text-green-700 text-lg cursor-pointer hover:bg-gray-100"
-                          onDoubleClick={() => handleDoubleClick(summary, 'revenue')}
-                        >
-                          {editingCell?.category === summary.category && editingCell?.type === 'revenue' ? (
-                            <input
-                              type="number"
-                              step="0.01"
-                              value={editAmount}
-                              onChange={handleAmountChange}
-                              onBlur={handleAmountBlur}
-                              onKeyDown={handleAmountKeyDown}
-                              className="w-full text-right px-2 py-1 border border-blue-500 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
-                              autoFocus
-                            />
-                          ) : (
-                            formatCurrency(summary.amount)
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                    <tr className="border-t-2 border-gray-300 bg-green-50 font-semibold">
-                      <td className="py-3 px-4">TOTAL RECETTES</td>
-                      <td className="py-3 px-4 text-right text-xl text-green-700">
-                        {formatCurrency(totalRevenues)}
+                </thead>
+                <tbody>
+                  {revenueCategories.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="text-center py-8 text-gray-500">
+                        Aucune recette prévisionnelle
                       </td>
                     </tr>
-                  </>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </Card>
-      </div>
+                  ) : (
+                    <>
+                      {revenueCategories.map((summary) => (
+                        <tr key={summary.category} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="py-3 px-4 font-medium">{summary.category}</td>
+                          <td className="py-3 px-4 text-right font-semibold text-green-700 text-lg">
+                            {formatCurrency(summary.amount)}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <Button
+                              variant="secondary"
+                              onClick={() => handleModify(summary.transactionIds, 'revenue')}
+                            >
+                              Modifier
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                      <tr className="border-t-2 border-gray-300 bg-green-50 font-semibold">
+                        <td className="py-3 px-4">TOTAL RECETTES</td>
+                        <td className="py-3 px-4 text-right text-xl text-green-700">
+                          {formatCurrency(totalRevenues)}
+                        </td>
+                        <td></td>
+                      </tr>
+                    </>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-6">
+          {/* Vue par Pôle - Dépenses */}
+          <Card title="Dépenses par pôle">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b-2 border-gray-300">
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Pôle / Catégorie</th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Libellé</th>
+                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Montant</th>
+                    <th className="text-center py-3 px-4 font-semibold text-gray-700">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {expensesByPole.size === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="text-center py-8 text-gray-500">
+                        Aucune dépense prévisionnelle
+                      </td>
+                    </tr>
+                  ) : (
+                    <>
+                      {Array.from(expensesByPole.entries())
+                        .sort(([a], [b]) => a.localeCompare(b))
+                        .map(([pole, transactions]) => (
+                          <React.Fragment key={pole}>
+                            <tr className="bg-gray-100 border-b border-gray-300">
+                              <td colSpan={4} className="py-2 px-4 font-bold text-gray-800">
+                                {pole}
+                              </td>
+                            </tr>
+                            {transactions.map((transaction) => (
+                              <tr key={transaction.id} className="border-b border-gray-100 hover:bg-gray-50">
+                                <td className="py-3 px-4 pl-8 text-sm">{transaction.category}</td>
+                                <td className="py-3 px-4 text-sm">{transaction.label || '-'}</td>
+                                <td className="py-3 px-4 text-right font-semibold text-red-700">
+                                  {formatCurrency(transaction.expense)}
+                                </td>
+                                <td className="py-3 px-4 text-center">
+                                  <Button
+                                    variant="secondary"
+                                    onClick={() => handleModify([transaction.id], 'expense')}
+                                  >
+                                    Modifier
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))}
+                          </React.Fragment>
+                        ))}
+                      <tr className="border-t-2 border-gray-300 bg-red-50 font-semibold">
+                        <td colSpan={2} className="py-3 px-4">TOTAL DÉPENSES</td>
+                        <td className="py-3 px-4 text-right text-xl text-red-700">
+                          {formatCurrency(totalExpenses)}
+                        </td>
+                        <td></td>
+                      </tr>
+                    </>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+
+          {/* Vue par Pôle - Recettes */}
+          <Card title="Recettes par pôle">
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b-2 border-gray-300">
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Pôle / Catégorie</th>
+                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Libellé</th>
+                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Montant</th>
+                    <th className="text-center py-3 px-4 font-semibold text-gray-700">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {revenuesByPole.size === 0 ? (
+                    <tr>
+                      <td colSpan={4} className="text-center py-8 text-gray-500">
+                        Aucune recette prévisionnelle
+                      </td>
+                    </tr>
+                  ) : (
+                    <>
+                      {Array.from(revenuesByPole.entries())
+                        .sort(([a], [b]) => a.localeCompare(b))
+                        .map(([pole, transactions]) => (
+                          <React.Fragment key={pole}>
+                            <tr className="bg-gray-100 border-b border-gray-300">
+                              <td colSpan={4} className="py-2 px-4 font-bold text-gray-800">
+                                {pole}
+                              </td>
+                            </tr>
+                            {transactions.map((transaction) => (
+                              <tr key={transaction.id} className="border-b border-gray-100 hover:bg-gray-50">
+                                <td className="py-3 px-4 pl-8 text-sm">{transaction.category}</td>
+                                <td className="py-3 px-4 text-sm">{transaction.label || '-'}</td>
+                                <td className="py-3 px-4 text-right font-semibold text-green-700">
+                                  {formatCurrency(transaction.income)}
+                                </td>
+                                <td className="py-3 px-4 text-center">
+                                  <Button
+                                    variant="secondary"
+                                    onClick={() => handleModify([transaction.id], 'revenue')}
+                                  >
+                                    Modifier
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))}
+                          </React.Fragment>
+                        ))}
+                      <tr className="border-t-2 border-gray-300 bg-green-50 font-semibold">
+                        <td colSpan={2} className="py-3 px-4">TOTAL RECETTES</td>
+                        <td className="py-3 px-4 text-right text-xl text-green-700">
+                          {formatCurrency(totalRevenues)}
+                        </td>
+                        <td></td>
+                      </tr>
+                    </>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        </div>
+      )}
 
       <Modal
         isOpen={isModalOpen}
@@ -632,6 +756,22 @@ export const Budgets: React.FC = () => {
               }
             }}
             required
+          />
+
+          <Input
+            type="text"
+            label="Libellé (optionnel)"
+            value={formData.label || ''}
+            onChange={(e) => setFormData({ ...formData, label: e.target.value })}
+            placeholder="Description de la transaction"
+          />
+
+          <Input
+            type="text"
+            label="Pôle (optionnel)"
+            value={formData.pole || ''}
+            onChange={(e) => setFormData({ ...formData, pole: e.target.value })}
+            placeholder="Pôle ou département"
           />
 
           <div className="flex justify-between items-center pt-4">

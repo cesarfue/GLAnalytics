@@ -40,6 +40,7 @@ export interface BudgetSnapshot {
   createdById: number;
   createdAt: string;
   snapshotData: string; // JSON des budgets prévisionnels
+  isDefault: boolean;
 }
 
 export interface Category {
@@ -59,6 +60,7 @@ export interface Transaction {
   project?: Project;
   projectId?: number;
   label?: string;
+  pole?: string;
   reference?: string;
   comment?: string;
   kind: 'planned' | 'forecast';
@@ -77,6 +79,7 @@ export interface CreateTransactionDto {
   category: string;
   projectId?: number;
   label?: string;
+  pole?: string;
   reference?: string;
   comment?: string;
   completed?: boolean;

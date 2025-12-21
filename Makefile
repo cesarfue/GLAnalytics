@@ -92,13 +92,9 @@ dev:
 	@echo "Frontend will run on http://localhost:3001"
 	@make -j2 dev-backend dev-frontend
 
-seed:
-	@echo "Seeding database..."
-	cd backend && npm run seed
-
-import-csv:
-	@echo "Importing transactions from CSV..."
-	cd backend && npm run import:csv
+refresh:
+	rm -rf backend/data/*.db
+	cd backend && npm run seed && npm run import:csv
 
 build: build-backend build-frontend
 	@echo "Build completed successfully"

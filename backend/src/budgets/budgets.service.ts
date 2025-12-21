@@ -49,4 +49,24 @@ export class BudgetsService {
       throw new NotFoundException(`Snapshot with ID ${id} not found`);
     }
   }
+
+  async setDefaultSnapshot(id: number, projectId: number): Promise<BudgetSnapshot> {
+    // First, unset any existing default for this project
+    await this.budgetSnapshotRepository.update(
+      { projectId, isDefault: true },
+      { isDefault: false }
+    );
+
+    // Then set the new default
+    const snapshot = await this.getSnapshot(id);
+    snapshot.isDefault = true;
+    return this.budgetSnapshotRepository.save(snapshot);
+  }
+
+  async getDefaultSnapshot(projectId: number): Promise<BudgetSnapshot | null> {
+    return this.budgetSnapshotRepository.findOne({
+      where: { projectId, isDefault: true },
+      relations: ['createdBy', 'project'],
+    });
+  }
 }

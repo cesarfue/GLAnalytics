@@ -33,13 +33,13 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-100 flex">
-      <aside className="w-64 bg-white shadow-lg flex flex-col">
-        <div className="p-6 border-b border-gray-200">
+    <div className="min-h-screen bg-gray-100">
+      <aside className="fixed left-0 top-0 w-64 bg-white shadow-lg flex flex-col h-screen">
+        <div className="p-6 border-b border-gray-200 flex-shrink-0">
           <h1 className="text-2xl font-bold text-primary-600">GLAnalytics</h1>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1">
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
           {navItems.map((item) => (
             <Link
               key={item.path}
@@ -80,7 +80,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
           )}
         </nav>
 
-        <div className="p-4 border-t border-gray-200">
+        <div className="p-4 border-t border-gray-200 flex-shrink-0">
           <div className="flex items-center justify-between mb-3">
             <div>
               <p className="text-sm font-medium text-gray-800">
@@ -98,7 +98,7 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
         </div>
       </aside>
 
-      <main className="flex-1 overflow-auto">
+      <main className="ml-64 min-h-screen">
         <div className="p-8">{children}</div>
       </main>
     </div>

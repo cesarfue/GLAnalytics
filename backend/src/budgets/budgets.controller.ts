@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Delete, Body, Param, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Delete, Patch, Body, Param, UseGuards, Request } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { BudgetsService } from './budgets.service';
 import { CreateSnapshotDto } from './dto/create-snapshot.dto';
@@ -18,9 +18,19 @@ export class BudgetsController {
     return this.budgetsService.getSnapshotsByProject(+projectId);
   }
 
+  @Get('snapshots/project/:projectId/default')
+  getDefaultSnapshot(@Param('projectId') projectId: string) {
+    return this.budgetsService.getDefaultSnapshot(+projectId);
+  }
+
   @Get('snapshots/:id')
   getSnapshot(@Param('id') id: string) {
     return this.budgetsService.getSnapshot(+id);
+  }
+
+  @Patch('snapshots/:id/set-default')
+  setDefaultSnapshot(@Param('id') id: string, @Body() body: { projectId: number }) {
+    return this.budgetsService.setDefaultSnapshot(+id, body.projectId);
   }
 
   @Delete('snapshots/:id')

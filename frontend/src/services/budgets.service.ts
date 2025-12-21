@@ -40,4 +40,21 @@ export const budgetsService = {
       { headers: getAuthHeader() }
     );
   },
+
+  async setDefaultSnapshot(id: number, projectId: number): Promise<BudgetSnapshot> {
+    const response = await axios.patch(
+      `${API_URL}/budgets/snapshots/${id}/set-default`,
+      { projectId },
+      { headers: getAuthHeader() }
+    );
+    return response.data;
+  },
+
+  async getDefaultSnapshot(projectId: number): Promise<BudgetSnapshot | null> {
+    const response = await axios.get(
+      `${API_URL}/budgets/snapshots/project/${projectId}/default`,
+      { headers: getAuthHeader() }
+    );
+    return response.data;
+  },
 };

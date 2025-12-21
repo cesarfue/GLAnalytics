@@ -27,6 +27,9 @@ export class BudgetSnapshot {
   @Column({ type: 'text' })
   snapshotData: string;
 
+  @Column({ default: false })
+  isDefault: boolean;
+
   @CreateDateColumn()
   createdAt: Date;
 }

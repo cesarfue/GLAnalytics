@@ -38,6 +38,9 @@ export class Transaction {
   label: string;
 
   @Column({ nullable: true })
+  pole: string;
+
+  @Column({ nullable: true })
   reference: string;
 
   @Column({ type: 'text', nullable: true })

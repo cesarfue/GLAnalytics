@@ -31,6 +31,10 @@ export class CreateTransactionDto {
 
   @IsString()
   @IsOptional()
+  pole?: string;
+
+  @IsString()
+  @IsOptional()
   reference?: string;
 
   @IsString()
