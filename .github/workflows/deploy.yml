@@ -1,0 +1,78 @@
+name: Deploy to Production
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    name: Deploy to Oracle Cloud
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup SSH key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -H ${{ secrets.SERVER_HOST }} >> ~/.ssh/known_hosts
+
+      - name: Deploy to server
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+        run: |
+          ssh -i ~/.ssh/deploy_key ${SERVER_USER}@${SERVER_HOST} << 'ENDSSH'
+            set -e
+            echo "🚀 Starting deployment..."
+
+            # Navigate to app directory
+            cd /opt/glanalytics
+
+            # Pull latest changes
+            echo "📥 Pulling latest changes from main branch..."
+            git fetch origin main
+            git reset --hard origin/main
+
+            # Rebuild and restart containers
+            echo "🔨 Rebuilding containers..."
+            docker compose build --no-cache
+
+            echo "♻️  Restarting containers..."
+            docker compose down
+            docker compose up -d
+
+            # Wait for services to be healthy
+            echo "⏳ Waiting for services to start..."
+            sleep 10
+
+            # Check backend health
+            if curl -f http://localhost:3000/api > /dev/null 2>&1; then
+              echo "✅ Backend is healthy"
+            else
+              echo "❌ Backend health check failed"
+              exit 1
+            fi
+
+            # Check frontend
+            if curl -f http://localhost:8080 > /dev/null 2>&1; then
+              echo "✅ Frontend is healthy"
+            else
+              echo "⚠️  Frontend may not be ready yet"
+            fi
+
+            echo "🎉 Deployment completed successfully!"
+          ENDSSH
+
+      - name: Verify deployment
+        run: |
+          echo "🔍 Verifying deployment..."
+          if curl -f http://${{ secrets.SERVER_HOST }}/api > /dev/null 2>&1; then
+            echo "✅ Application is accessible"
+          else
+            echo "⚠️  Application may still be starting up"
+          fi
