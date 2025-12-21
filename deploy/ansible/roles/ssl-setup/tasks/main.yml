@@ -35,6 +35,17 @@
     -d {{ domain_name }}
     -d www.{{ domain_name }}
   when: not ssl_cert.stat.exists
+  ignore_errors: yes
+  register: ssl_result
+
+- name: Display SSL certificate status
+  debug:
+    msg: >
+      {% if ssl_result is succeeded %}SSL certificate obtained successfully{% else %}
+      SSL certificate failed - DNS may not be configured yet.
+      App will run without HTTPS. Configure DNS to point to {{ ansible_host }}
+      and re-run deployment to get SSL.{% endif %}
+  when: not ssl_cert.stat.exists
 
 - name: Start Nginx after certificate
   systemd:

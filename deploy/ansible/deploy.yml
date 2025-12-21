@@ -18,14 +18,21 @@
 
   roles:
     - docker-setup
+    - firewall-setup
     - nginx-setup
     - ssl-setup
     - app-deploy
 
   post_tasks:
+    - name: Check if SSL is configured
+      stat:
+        path: /etc/letsencrypt/live/{{ domain_name }}/fullchain.pem
+      register: ssl_configured
+
     - name: Display deployment information
       debug:
         msg:
           - "Deployment completed successfully!"
-          - "Application URL: https://{{ domain_name }}"
-          - "Backend API: https://{{ domain_name }}/api"
+          - "Application URL: {{ 'https' if ssl_configured.stat.exists else 'http' }}://{{ domain_name }}"
+          - "Direct IP access: http://{{ ansible_host }}"
+          - "Backend API: {{ 'https' if ssl_configured.stat.exists else 'http' }}://{{ domain_name }}/api"

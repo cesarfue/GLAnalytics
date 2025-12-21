@@ -51,17 +51,17 @@
     mode: '0600'
 
 - name: Stop existing containers
-  community.docker.docker_compose:
+  community.docker.docker_compose_v2:
     project_src: "{{ app_dir }}"
     state: absent
   become_user: "{{ app_user }}"
   ignore_errors: yes
 
 - name: Build and start Docker containers
-  community.docker.docker_compose:
+  community.docker.docker_compose_v2:
     project_src: "{{ app_dir }}"
-    build: yes
-    pull: yes
+    build: always
+    pull: always
     state: present
   become_user: "{{ app_user }}"
 

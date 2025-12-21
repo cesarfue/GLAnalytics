@@ -1,10 +1,16 @@
 ---
-- name: Ensure Docker is installed
-  apt:
-    name:
-      - docker.io
-      - docker-compose
-    state: present
+- name: Wait for cloud-init to complete
+  command: cloud-init status --wait
+  changed_when: false
+
+- name: Verify Docker is installed
+  command: docker --version
+  register: docker_version
+  changed_when: false
+
+- name: Display Docker version
+  debug:
+    msg: "Docker is installed: {{ docker_version.stdout }}"
 
 - name: Ensure Docker service is running
   systemd:
