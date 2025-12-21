@@ -3,7 +3,8 @@
 	terraform-init terraform-plan terraform-apply terraform-retry terraform-destroy terraform-output terraform-status \
 	ssh wait-for-ssh ansible-ping ansible-deploy ansible-check \
 	deploy-setup deploy-check deploy-full deploy-status generate-ssh-key \
-	cleanup-categories reset-transactions
+	cleanup-categories reset-transactions \
+	open-prod setup-hosts prod-logs
 
 dev-backend:
 	@echo "Starting backend in development mode..."
@@ -276,3 +277,33 @@ refresh-db:
 	@echo "Importing transactions from CSV..."
 	cd backend && npm run import:csv
 	@echo "✓ Database reset and transactions reimported successfully!"
+
+# ============================================================================
+# Production Access Commands
+# ============================================================================
+
+open-prod:
+	@HOST=$$(grep -A1 '\[glanalytics\]' deploy/ansible/inventory.ini 2>/dev/null | tail -n1 | awk '{print $$1}' || echo "89.168.43.247"); \
+	echo "Opening production app at http://$$HOST"; \
+	open "http://$$HOST" || xdg-open "http://$$HOST" || echo "Visit: http://$$HOST"
+
+setup-hosts:
+	@HOST=$$(grep -A1 '\[glanalytics\]' deploy/ansible/inventory.ini 2>/dev/null | tail -n1 | awk '{print $$1}' || echo "89.168.43.247"); \
+	echo "════════════════════════════════════════════════════════════════"; \
+	echo "Add this line to your /etc/hosts file for easy access:"; \
+	echo "════════════════════════════════════════════════════════════════"; \
+	echo ""; \
+	echo "$$HOST glanalytics.local gl-analytics"; \
+	echo ""; \
+	echo "════════════════════════════════════════════════════════════════"; \
+	echo "Then run: sudo nano /etc/hosts"; \
+	echo "Or:       echo '$$HOST glanalytics.local gl-analytics' | sudo tee -a /etc/hosts"; \
+	echo ""; \
+	echo "After adding, you can access the app at:"; \
+	echo "  - http://glanalytics.local"; \
+	echo "  - http://gl-analytics"
+
+prod-logs:
+	@echo "Viewing production logs (Ctrl+C to exit)..."
+	@HOST=$$(grep -A1 '\[glanalytics\]' deploy/ansible/inventory.ini | tail -n1 | awk '{print $$1}'); \
+	ssh -i ~/.ssh/glanalytics_oci.pem ubuntu@$$HOST "docker compose -f /opt/glanalytics/docker-compose.yml logs -f"
