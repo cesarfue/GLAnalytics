@@ -4,7 +4,7 @@
 	ssh wait-for-ssh ansible-ping ansible-deploy ansible-check \
 	deploy-setup deploy-check deploy-full deploy-status generate-ssh-key \
 	cleanup-categories reset-transactions \
-	open-prod setup-hosts prod-logs sync-db-to-prod
+	open-prod setup-hosts prod-logs sync-db-to-prod prod-sql
 
 dev-backend:
 	@echo "Starting backend in development mode..."
@@ -307,3 +307,14 @@ sync-db-to-prod:
 	else \
 		echo "⚠️  Backend may still be starting up. Check logs with: make prod-logs"; \
 	fi
+
+prod-sql:
+	@echo "Opening SQLite shell for production database..."
+	@echo "Common commands:"
+	@echo "  .tables                    - List all tables"
+	@echo "  .schema users              - Show users table structure"
+	@echo "  SELECT * FROM users;       - List all users"
+	@echo "  .quit                      - Exit"
+	@echo ""
+	@HOST=$$(grep -A1 '\[glanalytics\]' deploy/ansible/inventory.ini | tail -n1 | awk '{print $$1}'); \
+	ssh -i ~/.ssh/glanalytics_oci.pem -t ubuntu@$$HOST "cd /opt/glanalytics && docker compose exec backend sqlite3 /app/data/glanalytics.db"
