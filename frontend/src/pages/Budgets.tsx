@@ -356,17 +356,11 @@ export const Budgets: React.FC = () => {
               onChange={(e) => setSelectedProjectId(e.target.value ? parseInt(e.target.value) : null)}
             >
               <option value="">Tous les projets</option>
-              {projects
-                .filter(p => p.status === 'active')
-                .filter((project, index, self) => {
-                  // Dédupliquer par ID
-                  return index === self.findIndex(p => p.id === project.id);
-                })
-                .map((project) => (
-                  <option key={project.id} value={project.id}>
-                    {project.name} ({project.year})
-                  </option>
-                ))}
+              {projects.filter(p => p.status === 'active').map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name} ({project.year})
+                </option>
+              ))}
             </select>
             <Button onClick={() => {
               const selectedProject = projects.find(p => p.id === selectedProjectId);
@@ -698,11 +692,6 @@ export const Budgets: React.FC = () => {
               <option value="">Sélectionner une catégorie</option>
               {categories
                 .filter(cat => transactionType === 'expense' ? cat.type === 'expense' : cat.type === 'revenue')
-                .filter((category, index, self) => {
-                  // Dédupliquer par code et label
-                  const key = `${category.code} - ${category.label}`;
-                  return index === self.findIndex(c => `${c.code} - ${c.label}` === key);
-                })
                 .map((category) => (
                   <option key={category.id} value={`${category.code} - ${category.label}`}>
                     {category.code} - {category.label}

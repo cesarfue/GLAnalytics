@@ -1,4 +1,4 @@
-import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { Entity, PrimaryGeneratedColumn, Column, CreateDateColumn, UpdateDateColumn, Unique } from 'typeorm';
 
 export enum ProjectStatus {
   ACTIVE = 'active',
@@ -6,6 +6,7 @@ export enum ProjectStatus {
 }
 
 @Entity('projects')
+@Unique(['name', 'year'])
 export class Project {
   @PrimaryGeneratedColumn()
   id: number;
