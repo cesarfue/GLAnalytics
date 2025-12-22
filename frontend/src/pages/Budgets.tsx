@@ -567,133 +567,111 @@ export const Budgets: React.FC = () => {
           </Card>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-6">
-          {/* Vue par Pôle - Dépenses */}
-          <Card title="Dépenses par pôle">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b-2 border-gray-300">
-                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Pôle / Catégorie</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Libellé</th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Montant</th>
-                    <th className="text-center py-3 px-4 font-semibold text-gray-700">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {expensesByPole.size === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="text-center py-8 text-gray-500">
-                        Aucune dépense prévisionnelle
+        <Card title="Vue détaillée">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead>
+                <tr className="border-b-2 border-gray-300">
+                  <th className="text-left py-3 px-4 font-semibold text-gray-700">Libellé / Pôle</th>
+                  <th className="text-left py-3 px-4 font-semibold text-gray-700">Catégorie</th>
+                  <th className="text-right py-3 px-4 font-semibold text-gray-700">Montant</th>
+                  <th className="text-center py-3 px-4 font-semibold text-gray-700">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {/* Section Dépenses */}
+                {filteredTransactions.filter(t => t.expense > 0).length > 0 && (
+                  <>
+                    <tr className="bg-red-100 border-b-2 border-red-300">
+                      <td colSpan={4} className="py-2 px-4 font-bold text-red-900 uppercase">
+                        DÉPENSES
                       </td>
                     </tr>
-                  ) : (
-                    <>
-                      {Array.from(expensesByPole.entries())
-                        .sort(([a], [b]) => a.localeCompare(b))
-                        .map(([pole, transactions]) => (
-                          <React.Fragment key={pole}>
-                            <tr className="bg-gray-100 border-b border-gray-300">
-                              <td colSpan={4} className="py-2 px-4 font-bold text-gray-800">
-                                {pole}
-                              </td>
-                            </tr>
-                            {transactions.map((transaction) => (
-                              <tr key={transaction.id} className="border-b border-gray-100 hover:bg-gray-50">
-                                <td className="py-3 px-4 pl-8 text-sm">{transaction.category}</td>
-                                <td className="py-3 px-4 text-sm">{transaction.label || '-'}</td>
-                                <td className="py-3 px-4 text-right font-semibold text-red-700">
-                                  {formatCurrency(transaction.expense)}
-                                </td>
-                                <td className="py-3 px-4 text-center">
-                                  <Button
-                                    variant="secondary"
-                                    onClick={() => handleModify([transaction.id], 'expense')}
-                                  >
-                                    Modifier
-                                  </Button>
-                                </td>
-                              </tr>
-                            ))}
-                          </React.Fragment>
-                        ))}
-                      <tr className="border-t-2 border-gray-300 bg-red-50 font-semibold">
-                        <td colSpan={2} className="py-3 px-4">TOTAL DÉPENSES</td>
-                        <td className="py-3 px-4 text-right text-xl text-red-700">
-                          {formatCurrency(totalExpenses)}
-                        </td>
-                        <td></td>
-                      </tr>
-                    </>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
+                    {filteredTransactions
+                      .filter(t => t.expense > 0)
+                      .sort((a, b) => (a.label || a.category).localeCompare(b.label || b.category))
+                      .map((transaction) => (
+                        <tr key={transaction.id} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="py-3 px-4">
+                            <div className="font-medium text-gray-800">{transaction.label || '-'}</div>
+                            <div className="text-xs text-gray-500">{transaction.pole || 'Sans pôle'}</div>
+                          </td>
+                          <td className="py-3 px-4 text-sm">{transaction.category}</td>
+                          <td className="py-3 px-4 text-right font-semibold text-red-700">
+                            {formatCurrency(transaction.expense)}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <Button
+                              variant="secondary"
+                              onClick={() => handleModify([transaction.id], 'expense')}
+                            >
+                              Modifier
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    <tr className="border-t-2 border-gray-300 bg-red-50 font-semibold">
+                      <td colSpan={2} className="py-3 px-4">TOTAL DÉPENSES</td>
+                      <td className="py-3 px-4 text-right text-xl text-red-700">
+                        {formatCurrency(totalExpenses)}
+                      </td>
+                      <td></td>
+                    </tr>
+                  </>
+                )}
 
-          {/* Vue par Pôle - Recettes */}
-          <Card title="Recettes par pôle">
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b-2 border-gray-300">
-                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Pôle / Catégorie</th>
-                    <th className="text-left py-3 px-4 font-semibold text-gray-700">Libellé</th>
-                    <th className="text-right py-3 px-4 font-semibold text-gray-700">Montant</th>
-                    <th className="text-center py-3 px-4 font-semibold text-gray-700">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {revenuesByPole.size === 0 ? (
-                    <tr>
-                      <td colSpan={4} className="text-center py-8 text-gray-500">
-                        Aucune recette prévisionnelle
+                {/* Section Recettes */}
+                {filteredTransactions.filter(t => t.income > 0).length > 0 && (
+                  <>
+                    <tr className="bg-green-100 border-b-2 border-green-300">
+                      <td colSpan={4} className="py-2 px-4 font-bold text-green-900 uppercase">
+                        RECETTES
                       </td>
                     </tr>
-                  ) : (
-                    <>
-                      {Array.from(revenuesByPole.entries())
-                        .sort(([a], [b]) => a.localeCompare(b))
-                        .map(([pole, transactions]) => (
-                          <React.Fragment key={pole}>
-                            <tr className="bg-gray-100 border-b border-gray-300">
-                              <td colSpan={4} className="py-2 px-4 font-bold text-gray-800">
-                                {pole}
-                              </td>
-                            </tr>
-                            {transactions.map((transaction) => (
-                              <tr key={transaction.id} className="border-b border-gray-100 hover:bg-gray-50">
-                                <td className="py-3 px-4 pl-8 text-sm">{transaction.category}</td>
-                                <td className="py-3 px-4 text-sm">{transaction.label || '-'}</td>
-                                <td className="py-3 px-4 text-right font-semibold text-green-700">
-                                  {formatCurrency(transaction.income)}
-                                </td>
-                                <td className="py-3 px-4 text-center">
-                                  <Button
-                                    variant="secondary"
-                                    onClick={() => handleModify([transaction.id], 'revenue')}
-                                  >
-                                    Modifier
-                                  </Button>
-                                </td>
-                              </tr>
-                            ))}
-                          </React.Fragment>
-                        ))}
-                      <tr className="border-t-2 border-gray-300 bg-green-50 font-semibold">
-                        <td colSpan={2} className="py-3 px-4">TOTAL RECETTES</td>
-                        <td className="py-3 px-4 text-right text-xl text-green-700">
-                          {formatCurrency(totalRevenues)}
-                        </td>
-                        <td></td>
-                      </tr>
-                    </>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-        </div>
+                    {filteredTransactions
+                      .filter(t => t.income > 0)
+                      .sort((a, b) => (a.label || a.category).localeCompare(b.label || b.category))
+                      .map((transaction) => (
+                        <tr key={transaction.id} className="border-b border-gray-100 hover:bg-gray-50">
+                          <td className="py-3 px-4">
+                            <div className="font-medium text-gray-800">{transaction.label || '-'}</div>
+                            <div className="text-xs text-gray-500">{transaction.pole || 'Sans pôle'}</div>
+                          </td>
+                          <td className="py-3 px-4 text-sm">{transaction.category}</td>
+                          <td className="py-3 px-4 text-right font-semibold text-green-700">
+                            {formatCurrency(transaction.income)}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <Button
+                              variant="secondary"
+                              onClick={() => handleModify([transaction.id], 'revenue')}
+                            >
+                              Modifier
+                            </Button>
+                          </td>
+                        </tr>
+                      ))}
+                    <tr className="border-t-2 border-gray-300 bg-green-50 font-semibold">
+                      <td colSpan={2} className="py-3 px-4">TOTAL RECETTES</td>
+                      <td className="py-3 px-4 text-right text-xl text-green-700">
+                        {formatCurrency(totalRevenues)}
+                      </td>
+                      <td></td>
+                    </tr>
+                  </>
+                )}
+
+                {filteredTransactions.length === 0 && (
+                  <tr>
+                    <td colSpan={4} className="text-center py-8 text-gray-500">
+                      Aucune transaction prévisionnelle
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
 
       <Modal
