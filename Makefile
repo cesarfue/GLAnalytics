@@ -1,10 +1,10 @@
 .PHONY: help install install-backend install-frontend dev dev-backend dev-frontend build build-backend build-frontend seed clean test start-backend start-frontend stop \
-	docker-build docker-up docker-down docker-logs docker-ps docker-clean \
+	docker-restart docker-logs \
 	terraform-init terraform-plan terraform-apply terraform-retry terraform-destroy terraform-output terraform-status \
 	ssh wait-for-ssh ansible-ping ansible-deploy ansible-check \
 	deploy-setup deploy-check deploy-full deploy-status generate-ssh-key \
 	cleanup-categories reset-transactions \
-	open-prod setup-hosts prod-logs
+	open-prod setup-hosts prod-logs sync-db-to-prod
 
 dev-backend:
 	@echo "Starting backend in development mode..."
@@ -45,46 +45,13 @@ test-frontend:
 # Docker Commands (Local Development)
 # ============================================================================
 
-docker-build:
-	@echo "Building Docker images..."
-	docker-compose build
-
-docker-up:
-	@echo "Starting Docker containers..."
-	@echo "Backend: http://localhost:3000"
-	@echo "Frontend: http://localhost:80"
-	docker-compose up -d
-	@echo ""
-	@echo "Containers started! Use 'make docker-logs' to view logs"
-
-docker-down:
-	@echo "Stopping Docker containers..."
-	docker-compose down
+docker-restart:
+	@echo "Restarting Docker containers..."
+	docker compose restart
 
 docker-logs:
 	@echo "Viewing Docker logs (Ctrl+C to exit)..."
-	docker-compose logs -f
-
-docker-ps:
-	@echo "Running containers:"
-	docker-compose ps
-
-docker-restart:
-	@echo "Restarting Docker containers..."
-	docker-compose restart
-
-docker-clean:
-	@echo "Cleaning Docker containers and images..."
-	docker-compose down -v --rmi all
-	@echo "Docker cleanup complete"
-
-docker-shell-backend:
-	@echo "Opening shell in backend container..."
-	docker-compose exec backend sh
-
-docker-shell-frontend:
-	@echo "Opening shell in frontend container..."
-	docker-compose exec frontend sh
+	docker compose logs -f
 
 # ============================================================================
 # Terraform Commands (Infrastructure as Code)
@@ -307,3 +274,32 @@ prod-logs:
 	@echo "Viewing production logs (Ctrl+C to exit)..."
 	@HOST=$$(grep -A1 '\[glanalytics\]' deploy/ansible/inventory.ini | tail -n1 | awk '{print $$1}'); \
 	ssh -i ~/.ssh/glanalytics_oci.pem ubuntu@$$HOST "docker compose -f /opt/glanalytics/docker-compose.yml logs -f"
+
+sync-db-to-prod:
+	@echo "════════════════════════════════════════════════════════════════"
+	@echo "⚠️  WARNING: This will replace the production database!"
+	@echo "════════════════════════════════════════════════════════════════"
+	@echo "This will copy your local database to production."
+	@echo "All production data will be lost."
+	@echo ""
+	@echo "Press Enter to continue or Ctrl+C to cancel..."
+	@read confirm
+	@HOST=$$(grep -A1 '\[glanalytics\]' deploy/ansible/inventory.ini | tail -n1 | awk '{print $$1}'); \
+	DB_FILE=$$(ls backend/data/*.db 2>/dev/null | head -1); \
+	if [ -z "$$DB_FILE" ]; then \
+		echo "❌ No database file found in backend/data/"; \
+		exit 1; \
+	fi; \
+	echo "📦 Found database: $$DB_FILE"; \
+	echo "📤 Uploading to production..."; \
+	scp -i ~/.ssh/glanalytics_oci.pem "$$DB_FILE" ubuntu@$$HOST:/opt/glanalytics/data/glanalytics.db; \
+	echo "♻️  Restarting backend container..."; \
+	ssh -i ~/.ssh/glanalytics_oci.pem ubuntu@$$HOST "cd /opt/glanalytics && docker compose restart backend"; \
+	echo "⏳ Waiting for backend to be ready..."; \
+	sleep 5; \
+	if ssh -i ~/.ssh/glanalytics_oci.pem ubuntu@$$HOST "curl -f http://localhost:3000/api > /dev/null 2>&1"; then \
+		echo "✅ Database synced successfully!"; \
+		echo "🌐 Production is now using your local database"; \
+	else \
+		echo "⚠️  Backend may still be starting up. Check logs with: make prod-logs"; \
+	fi
