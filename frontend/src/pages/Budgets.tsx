@@ -15,7 +15,7 @@ interface CategorySummary {
   transactionIds: number[];
 }
 
-type ViewMode = 'comptable' | 'pole';
+type ViewMode = 'comptable' | 'detaillee';
 
 export const Budgets: React.FC = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -397,13 +397,13 @@ export const Budgets: React.FC = () => {
               </button>
               <button
                 className={`px-4 py-2 rounded-lg font-medium transition-colors ${
-                  viewMode === 'pole'
+                  viewMode === 'detaillee'
                     ? 'bg-primary-600 text-white'
                     : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
                 }`}
-                onClick={() => setViewMode('pole')}
+                onClick={() => setViewMode('detaillee')}
               >
-                Vue par Pôle
+                Vue Détaillée
               </button>
             </div>
           </div>
