@@ -10,7 +10,7 @@ export class BudgetsController {
 
   @Post('snapshots')
   createSnapshot(@Body() createSnapshotDto: CreateSnapshotDto, @Request() req) {
-    return this.budgetsService.createSnapshot(createSnapshotDto, req.user.userId);
+    return this.budgetsService.createSnapshot(createSnapshotDto, req.user.id);
   }
 
   @Get('snapshots/project/:projectId')

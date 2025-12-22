@@ -4,7 +4,8 @@
 	ssh wait-for-ssh ansible-ping ansible-deploy ansible-check \
 	deploy-setup deploy-check deploy-full deploy-status generate-ssh-key \
 	cleanup-categories reset-transactions \
-	open-prod setup-hosts prod-logs sync-db-to-prod prod-sql
+	open-prod setup-hosts prod-logs sync-db-to-prod prod-sql \
+	gh-status gh-logs gh-watch
 
 dev-backend:
 	@echo "Starting backend in development mode..."
@@ -318,3 +319,25 @@ prod-sql:
 	@echo ""
 	@HOST=$$(grep -A1 '\[glanalytics\]' deploy/ansible/inventory.ini | tail -n1 | awk '{print $$1}'); \
 	ssh -i ~/.ssh/glanalytics_oci.pem -t ubuntu@$$HOST "cd /opt/glanalytics && docker compose exec backend sqlite3 /app/data/glanalytics.db"
+
+# ============================================================================
+# GitHub Actions Commands
+# ============================================================================
+
+gh-status:
+	@echo "════════════════════════════════════════════════════════════════"
+	@echo "GitHub Actions - Recent Workflow Runs"
+	@echo "════════════════════════════════════════════════════════════════"
+	@gh run list --limit 10
+
+gh-logs:
+	@echo "════════════════════════════════════════════════════════════════"
+	@echo "GitHub Actions - Latest Workflow Logs"
+	@echo "════════════════════════════════════════════════════════════════"
+	@gh run view --log
+
+gh-watch:
+	@echo "════════════════════════════════════════════════════════════════"
+	@echo "GitHub Actions - Watch Latest Workflow (live updates)"
+	@echo "════════════════════════════════════════════════════════════════"
+	@gh run watch
