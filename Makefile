@@ -292,11 +292,15 @@ sync-db-to-prod:
 	fi; \
 	echo "📦 Found database: $$DB_FILE"; \
 	echo "📤 Uploading to production..."; \
-	scp -i ~/.ssh/glanalytics_oci.pem "$$DB_FILE" ubuntu@$$HOST:/opt/glanalytics/data/glanalytics.db; \
-	echo "♻️  Restarting backend container..."; \
-	ssh -i ~/.ssh/glanalytics_oci.pem ubuntu@$$HOST "cd /opt/glanalytics && docker compose restart backend"; \
+	scp -i ~/.ssh/glanalytics_oci.pem "$$DB_FILE" ubuntu@$$HOST:/tmp/glanalytics-new.db; \
+	echo "🛑 Stopping backend..."; \
+	ssh -i ~/.ssh/glanalytics_oci.pem ubuntu@$$HOST "cd /opt/glanalytics && docker compose stop backend"; \
+	echo "📋 Copying database via Docker volume..."; \
+	ssh -i ~/.ssh/glanalytics_oci.pem ubuntu@$$HOST "sudo cp /tmp/glanalytics-new.db /var/lib/docker/volumes/glanalytics_backend-data/_data/glanalytics.db && sudo chown 1000:1000 /var/lib/docker/volumes/glanalytics_backend-data/_data/glanalytics.db"; \
+	echo "♻️  Starting backend..."; \
+	ssh -i ~/.ssh/glanalytics_oci.pem ubuntu@$$HOST "cd /opt/glanalytics && docker compose start backend"; \
 	echo "⏳ Waiting for backend to be ready..."; \
-	sleep 5; \
+	sleep 8; \
 	if ssh -i ~/.ssh/glanalytics_oci.pem ubuntu@$$HOST "curl -f http://localhost:3000/api > /dev/null 2>&1"; then \
 		echo "✅ Database synced successfully!"; \
 		echo "🌐 Production is now using your local database"; \
