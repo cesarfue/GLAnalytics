@@ -252,6 +252,124 @@ export const Transactions: React.FC = () => {
     showCompleted,
   ]);
 
+  // Grouper les transactions par projet (2 lignes par projet : recettes et dépenses)
+  const transactionsGroupedByProject = React.useMemo(() => {
+    // Utiliser les mêmes transactions filtrées
+    let filtered = transactions.filter(
+      (t) => t.kind === "forecast" || (t.kind === "planned" && t.completed === showCompleted),
+    );
+
+    // Filtrer selon la recherche
+    if (searchQuery.trim()) {
+      const query = searchQuery.toLowerCase();
+      filtered = filtered.filter((transaction) => {
+        const projectName =
+          projects.find((p) => p.id === transaction.projectId)?.name || "";
+        return (
+          transaction.category.toLowerCase().includes(query) ||
+          (transaction.label &&
+            transaction.label.toLowerCase().includes(query)) ||
+          (transaction.reference &&
+            transaction.reference.toLowerCase().includes(query)) ||
+          (transaction.comment &&
+            transaction.comment.toLowerCase().includes(query)) ||
+          projectName.toLowerCase().includes(query)
+        );
+      });
+    }
+
+    // Grouper par projet
+    const projectGroups = new Map<number | null, {
+      projectId: number | null;
+      projectName: string;
+      date: string;
+      totalIncome: number;
+      totalExpense: number;
+      kind: 'forecast' | 'planned';
+      transactionIds: number[];
+    }>();
+
+    filtered.forEach((transaction) => {
+      const projectId = transaction.projectId || null;
+
+      if (!projectGroups.has(projectId)) {
+        const project = projects.find((p) => p.id === projectId);
+        projectGroups.set(projectId, {
+          projectId,
+          projectName: project?.name || 'Sans projet',
+          date: transaction.date,
+          totalIncome: 0,
+          totalExpense: 0,
+          kind: transaction.kind,
+          transactionIds: [],
+        });
+      }
+
+      const group = projectGroups.get(projectId)!;
+      group.totalIncome += transaction.income;
+      group.totalExpense += transaction.expense;
+      group.transactionIds.push(transaction.id);
+    });
+
+    // Convertir en tableau de lignes (2 lignes par projet)
+    const rows: any[] = [];
+
+    // Trier les groupes par date
+    const sortedGroups = Array.from(projectGroups.values()).sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
+    );
+
+    let runningBalance = currentBalance;
+
+    sortedGroups.forEach((group) => {
+      // Ligne pour les recettes
+      if (group.totalIncome > 0) {
+        const balanceAfterIncome = runningBalance + group.totalIncome;
+        rows.push({
+          id: `${group.projectId}-income`,
+          projectId: group.projectId,
+          projectName: group.projectName,
+          date: group.date,
+          type: 'Recette',
+          income: group.totalIncome,
+          expense: 0,
+          kind: group.kind,
+          calculatedBalance: runningBalance,
+          transactionIds: group.transactionIds,
+        });
+        runningBalance = balanceAfterIncome;
+      }
+
+      // Ligne pour les dépenses
+      if (group.totalExpense > 0) {
+        const balanceAfterExpense = runningBalance - group.totalExpense;
+        rows.push({
+          id: `${group.projectId}-expense`,
+          projectId: group.projectId,
+          projectName: group.projectName,
+          date: group.date,
+          type: 'Dépense',
+          income: 0,
+          expense: group.totalExpense,
+          kind: group.kind,
+          calculatedBalance: runningBalance,
+          transactionIds: group.transactionIds,
+        });
+        runningBalance = balanceAfterExpense;
+      }
+    });
+
+    // Appliquer le tri selon l'ordre sélectionné
+    return sortOrder === "asc" ? rows.reverse() : rows;
+  }, [
+    transactions,
+    currentBalance,
+    searchQuery,
+    sortOrder,
+    projects,
+    showCompleted,
+  ]);
+
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-12">
@@ -567,109 +685,69 @@ export const Transactions: React.FC = () => {
                   Date
                 </th>
                 <th className="text-left py-3 px-4 font-semibold text-gray-700">
-                  Type
-                </th>
-                <th className="text-left py-3 px-4 font-semibold text-gray-700">
-                  Catégorie
-                </th>
-                <th className="text-left py-3 px-4 font-semibold text-gray-700">
                   Projet
                 </th>
                 <th className="text-left py-3 px-4 font-semibold text-gray-700">
-                  Libellé
+                  Type
+                </th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700">
+                  Statut
                 </th>
                 <th className="text-right py-3 px-4 font-semibold text-gray-700">
-                  Recette
-                </th>
-                <th className="text-right py-3 px-4 font-semibold text-gray-700">
-                  Dépense
+                  Montant
                 </th>
                 <th className="text-right py-3 px-4 font-semibold text-gray-700">
                   Solde
                 </th>
-                <th className="text-right py-3 px-4 font-semibold text-gray-700">
-                  Actions
-                </th>
               </tr>
             </thead>
             <tbody>
-              {transactionsWithCalculatedBalance.length === 0 ? (
+              {transactionsGroupedByProject.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center py-8 text-gray-500">
+                  <td colSpan={6} className="text-center py-8 text-gray-500">
                     Aucune transaction. Créez-en une pour commencer.
                   </td>
                 </tr>
               ) : (
-                transactionsWithCalculatedBalance.map((transaction: any) => (
+                transactionsGroupedByProject.map((row: any) => (
                   <tr
-                    key={transaction.id}
+                    key={row.id}
                     className="border-b border-gray-100 hover:bg-gray-50"
                   >
                     <td className="py-3 px-4 text-sm">
-                      {formatDate(transaction.date)}
+                      {formatDate(row.date)}
+                    </td>
+                    <td className="py-3 px-4 text-sm font-medium">
+                      {row.projectName}
                     </td>
                     <td className="py-3 px-4 text-sm">
                       <span className={`px-2 py-1 rounded text-xs font-medium ${
-                        transaction.kind === 'forecast'
-                          ? 'bg-blue-100 text-blue-700'
-                          : 'bg-green-100 text-green-700'
+                        row.type === 'Recette'
+                          ? 'bg-green-100 text-green-700'
+                          : 'bg-red-100 text-red-700'
                       }`}>
-                        {transaction.kind === 'forecast' ? 'Prévisionnel' : 'Planifié'}
+                        {row.type}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-sm">
-                      {transaction.category}
+                      <span className={`px-2 py-1 rounded text-xs font-medium ${
+                        row.kind === 'forecast'
+                          ? 'bg-blue-100 text-blue-700'
+                          : 'bg-green-100 text-green-700'
+                      }`}>
+                        {row.kind === 'forecast' ? 'Prévisionnel' : 'Planifié'}
+                      </span>
                     </td>
-                    <td className="py-3 px-4 text-sm">
-                      {transaction.project?.name || "-"}
-                    </td>
-                    <td className="py-3 px-4 text-sm">
-                      {transaction.label || (
-                        <span className="text-gray-400 italic">-</span>
-                      )}
-                    </td>
-                    <td className="py-3 px-4 text-sm text-right text-green-600 font-medium">
-                      {transaction.income > 0
-                        ? formatCurrency(transaction.income)
-                        : "-"}
-                    </td>
-                    <td className="py-3 px-4 text-sm text-right text-red-600 font-medium">
-                      {transaction.expense > 0
-                        ? formatCurrency(transaction.expense)
-                        : "-"}
+                    <td className={`py-3 px-4 text-sm text-right font-semibold ${
+                      row.type === 'Recette' ? 'text-green-600' : 'text-red-600'
+                    }`}>
+                      {row.type === 'Recette'
+                        ? formatCurrency(row.income)
+                        : formatCurrency(row.expense)
+                      }
                     </td>
                     <td className="py-3 px-4 text-sm text-right font-semibold">
-                      {formatCurrency(transaction.calculatedBalance)}
-                    </td>
-                    <td className="py-3 px-4 text-right">
-                      <div className="flex justify-end gap-2">
-                        {!showCompleted && (
-                          <Button
-                            onClick={() =>
-                              handleValidateTransaction(transaction)
-                            }
-                            className="text-sm px-3 py-1 bg-blue-600 hover:bg-blue-700"
-                          >
-                            Valider
-                          </Button>
-                        )}
-                        <Button
-                          variant="secondary"
-                          onClick={() => handleEdit(transaction)}
-                          className="text-sm px-3 py-1"
-                        >
-                          Modifier
-                        </Button>
-                        <Button
-                          variant="danger"
-                          onClick={() =>
-                            handleDeleteTransaction(transaction.id)
-                          }
-                          className="text-sm px-3 py-1"
-                        >
-                          Supprimer
-                        </Button>
-                      </div>
+                      {formatCurrency(row.calculatedBalance)}
                     </td>
                   </tr>
                 ))
@@ -678,18 +756,18 @@ export const Transactions: React.FC = () => {
           </table>
         </div>
 
-        {transactionsWithCalculatedBalance.length > 0 && (
+        {transactionsGroupedByProject.length > 0 && (
           <div className="mt-4 pt-4 border-t border-gray-200">
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-600">
-                Total: {transactionsWithCalculatedBalance.length} transaction
-                {transactionsWithCalculatedBalance.length > 1 ? "s" : ""}
+                Total: {transactionsGroupedByProject.length} ligne
+                {transactionsGroupedByProject.length > 1 ? "s" : ""}
               </span>
               <div className="flex gap-6">
                 <span className="text-green-600 font-medium">
                   Recettes:{" "}
                   {formatCurrency(
-                    transactionsWithCalculatedBalance.reduce(
+                    transactionsGroupedByProject.reduce(
                       (sum: number, t: any) => sum + t.income,
                       0,
                     ),
@@ -698,7 +776,7 @@ export const Transactions: React.FC = () => {
                 <span className="text-red-600 font-medium">
                   Dépenses:{" "}
                   {formatCurrency(
-                    transactionsWithCalculatedBalance.reduce(
+                    transactionsGroupedByProject.reduce(
                       (sum: number, t: any) => sum + t.expense,
                       0,
                     ),
