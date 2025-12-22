@@ -75,15 +75,23 @@ async function importTransactions() {
           // Créer ou récupérer le projet si spécifié
           let projectId: number | null = null;
           if (row.Projet && row.Projet.trim()) {
-            let project = await projectRepository.findOne({ where: { name: row.Projet.trim() } });
+            const projectName = row.Projet.trim();
+
+            // Extraire l'année du nom du projet (ex: "2025 Fulgurances")
+            const yearMatch = projectName.match(/(\d{4})/);
+            const year = yearMatch ? parseInt(yearMatch[1]) : new Date().getFullYear();
+
+            // Chercher par nom ET année (composite unique constraint)
+            let project = await projectRepository.findOne({
+              where: {
+                name: projectName,
+                year: year
+              }
+            });
 
             if (!project) {
-              // Extraire l'année du nom du projet (ex: "2025 Fulgurances")
-              const yearMatch = row.Projet.match(/(\d{4})/);
-              const year = yearMatch ? parseInt(yearMatch[1]) : new Date().getFullYear();
-
               project = projectRepository.create({
-                name: row.Projet.trim(),
+                name: projectName,
                 year: year,
                 status: ProjectStatus.ACTIVE,
               });
@@ -98,13 +106,15 @@ async function importTransactions() {
           // Créer ou récupérer la catégorie si spécifiée
           if (row.Catégorie && row.Catégorie.trim()) {
             const categoryName = row.Catégorie.trim();
-            let category = await categoryRepository.findOne({ where: { label: categoryName } });
+
+            // Extraire le code si présent (format: "701 - Ventes")
+            const codeMatch = categoryName.match(/^(\d+)/);
+            const code = codeMatch ? codeMatch[1] : categoryName.substring(0, 10);
+
+            // Chercher par code (qui est unique)
+            let category = await categoryRepository.findOne({ where: { code: code } });
 
             if (!category) {
-              // Extraire le code si présent (format: "701 - Ventes")
-              const codeMatch = categoryName.match(/^(\d+)/);
-              const code = codeMatch ? codeMatch[1] : categoryName.substring(0, 10);
-
               // Extraire le libellé sans le code (format: "701 - Ventes" -> "Ventes")
               const labelMatch = categoryName.match(/^\d+\s*-\s*(.+)$/);
               const label = labelMatch ? labelMatch[1].trim() : categoryName;
