@@ -25,6 +25,9 @@ export const Transactions: React.FC = () => {
     "expense",
   ); // Type de transaction à créer
   const [showCompleted, setShowCompleted] = useState(false); // Afficher les transactions validées ou prévues
+  const [filterProjectId, setFilterProjectId] = useState<number | null>(null);
+  const [filterPole, setFilterPole] = useState("");
+  const [filterCategory, setFilterCategory] = useState("");
 
   const [formData, setFormData] = useState<CreateTransactionDto>({
     date: new Date().toISOString().split("T")[0],
@@ -194,14 +197,27 @@ export const Transactions: React.FC = () => {
     return new Date(dateString).toLocaleDateString("fr-FR");
   };
 
-  // Filtrer et calculer les soldes pour chaque transaction
-  const transactionsWithCalculatedBalance = React.useMemo(() => {
-    // Filtrer les transactions planifiées et prévisionnelles
-    // Pour les planifiées: filtrer selon le statut de validation (completed)
-    // Pour les prévisionnelles: toujours les afficher
+  // Filtrer et calculer les soldes pour chaque transaction PLANIFIÉE (affichées individuellement)
+  const plannedTransactionsWithBalance = React.useMemo(() => {
+    // Seulement les transactions planifiées, filtrées selon le statut de validation
     let filtered = transactions.filter(
-      (t) => t.kind === "forecast" || (t.kind === "planned" && t.completed === showCompleted),
+      (t) => t.kind === "planned" && t.completed === showCompleted
     );
+
+    // Appliquer les filtres
+    if (filterProjectId) {
+      filtered = filtered.filter((t) => t.projectId === filterProjectId);
+    }
+    if (filterPole.trim()) {
+      filtered = filtered.filter((t) =>
+        t.pole?.toLowerCase().includes(filterPole.toLowerCase())
+      );
+    }
+    if (filterCategory.trim()) {
+      filtered = filtered.filter((t) =>
+        t.category.toLowerCase().includes(filterCategory.toLowerCase())
+      );
+    }
 
     // Filtrer selon la recherche
     if (searchQuery.trim()) {
@@ -217,47 +233,46 @@ export const Transactions: React.FC = () => {
             transaction.reference.toLowerCase().includes(query)) ||
           (transaction.comment &&
             transaction.comment.toLowerCase().includes(query)) ||
+          (transaction.pole &&
+            transaction.pole.toLowerCase().includes(query)) ||
           projectName.toLowerCase().includes(query)
         );
       });
     }
 
-    // Trier par date (pour le calcul des soldes, toujours du plus ancien au plus récent)
-    const sorted = [...filtered].sort(
+    // Trier par date
+    return [...filtered].sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
-
-    let runningBalance = currentBalance;
-
-    const withBalances = sorted.map((transaction) => {
-      const calculatedBalance = runningBalance;
-      // Pour les prochaines transactions, on soustrait les dépenses et ajoute les recettes
-      runningBalance =
-        runningBalance - transaction.expense + transaction.income;
-
-      return {
-        ...transaction,
-        calculatedBalance,
-      };
-    });
-
-    // Appliquer le tri selon l'ordre sélectionné (inverser la logique)
-    return sortOrder === "asc" ? withBalances.reverse() : withBalances;
   }, [
     transactions,
-    currentBalance,
     searchQuery,
-    sortOrder,
     projects,
     showCompleted,
+    filterProjectId,
+    filterPole,
+    filterCategory,
   ]);
 
-  // Grouper les transactions par projet (2 lignes par projet : recettes et dépenses)
-  const transactionsGroupedByProject = React.useMemo(() => {
-    // Utiliser les mêmes transactions filtrées
-    let filtered = transactions.filter(
-      (t) => t.kind === "forecast" || (t.kind === "planned" && t.completed === showCompleted),
-    );
+  // Grouper les transactions PRÉVISIONNELLES par projet (2 lignes par projet : recettes et dépenses)
+  const forecastTransactionsGroupedByProject = React.useMemo(() => {
+    // Seulement les transactions prévisionnelles
+    let filtered = transactions.filter((t) => t.kind === "forecast");
+
+    // Appliquer les filtres
+    if (filterProjectId) {
+      filtered = filtered.filter((t) => t.projectId === filterProjectId);
+    }
+    if (filterPole.trim()) {
+      filtered = filtered.filter((t) =>
+        t.pole?.toLowerCase().includes(filterPole.toLowerCase())
+      );
+    }
+    if (filterCategory.trim()) {
+      filtered = filtered.filter((t) =>
+        t.category.toLowerCase().includes(filterCategory.toLowerCase())
+      );
+    }
 
     // Filtrer selon la recherche
     if (searchQuery.trim()) {
@@ -273,6 +288,8 @@ export const Transactions: React.FC = () => {
             transaction.reference.toLowerCase().includes(query)) ||
           (transaction.comment &&
             transaction.comment.toLowerCase().includes(query)) ||
+          (transaction.pole &&
+            transaction.pole.toLowerCase().includes(query)) ||
           projectName.toLowerCase().includes(query)
         );
       });
@@ -367,8 +384,80 @@ export const Transactions: React.FC = () => {
     searchQuery,
     sortOrder,
     projects,
-    showCompleted,
+    filterProjectId,
+    filterPole,
+    filterCategory,
   ]);
+
+  // Combiner les transactions planifiées et prévisionnelles groupées, et calculer les soldes
+  const allTransactionsWithBalance = React.useMemo(() => {
+    const combined: any[] = [];
+
+    // Ajouter les transactions planifiées
+    plannedTransactionsWithBalance.forEach((t) => {
+      combined.push({
+        ...t,
+        isGrouped: false,
+      });
+    });
+
+    // Ajouter les transactions prévisionnelles groupées
+    forecastTransactionsGroupedByProject.forEach((row) => {
+      combined.push({
+        ...row,
+        isGrouped: true,
+      });
+    });
+
+    // Trier par date
+    const sorted = combined.sort(
+      (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+    );
+
+    // Calculer les soldes
+    let runningBalance = currentBalance;
+    const withBalances = sorted.map((item) => {
+      const calculatedBalance = runningBalance;
+
+      if (item.isGrouped) {
+        // Pour les lignes groupées, utiliser income ou expense
+        runningBalance = runningBalance - (item.expense || 0) + (item.income || 0);
+      } else {
+        // Pour les transactions individuelles
+        runningBalance = runningBalance - item.expense + item.income;
+      }
+
+      return {
+        ...item,
+        calculatedBalance,
+      };
+    });
+
+    // Appliquer le tri selon l'ordre sélectionné
+    return sortOrder === "asc" ? withBalances.reverse() : withBalances;
+  }, [
+    plannedTransactionsWithBalance,
+    forecastTransactionsGroupedByProject,
+    currentBalance,
+    sortOrder,
+  ]);
+
+  // Extraire les pôles et catégories uniques pour les filtres
+  const uniquePoles = React.useMemo(() => {
+    const poles = new Set<string>();
+    transactions.forEach((t) => {
+      if (t.pole) poles.add(t.pole);
+    });
+    return Array.from(poles).sort();
+  }, [transactions]);
+
+  const uniqueCategories = React.useMemo(() => {
+    const cats = new Set<string>();
+    transactions.forEach((t) => {
+      if (t.category) cats.add(t.category);
+    });
+    return Array.from(cats).sort();
+  }, [transactions]);
 
   if (isLoading) {
     return (
@@ -459,46 +548,104 @@ export const Transactions: React.FC = () => {
         </div>
       </Card>
 
-      {/* Recherche et tri */}
+      {/* Recherche et filtres */}
       <Card className="mb-6">
-        <div className="flex items-center gap-4">
-          <div className="flex-1">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Rechercher
-            </label>
-            <input
-              type="text"
-              placeholder="Rechercher par catégorie, libellé, référence, commentaire ou projet..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-            />
+        <div className="space-y-4">
+          {/* Première ligne : Recherche, Statut, Tri */}
+          <div className="flex items-center gap-4">
+            <div className="flex-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Rechercher
+              </label>
+              <input
+                type="text"
+                placeholder="Rechercher par catégorie, libellé, pôle, référence, commentaire ou projet..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              />
+            </div>
+            <div className="w-48">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Statut
+              </label>
+              <select
+                value={showCompleted ? "completed" : "pending"}
+                onChange={(e) => setShowCompleted(e.target.value === "completed")}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="pending">Transactions prévues</option>
+                <option value="completed">Transactions validées</option>
+              </select>
+            </div>
+            <div className="w-48">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Tri par date
+              </label>
+              <select
+                value={sortOrder}
+                onChange={(e) => setSortOrder(e.target.value as "asc" | "desc")}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="desc">Plus proches</option>
+                <option value="asc">Plus lointaines</option>
+              </select>
+            </div>
           </div>
-          <div className="w-64">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Statut
-            </label>
-            <select
-              value={showCompleted ? "completed" : "pending"}
-              onChange={(e) => setShowCompleted(e.target.value === "completed")}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-            >
-              <option value="pending">Transactions prévues</option>
-              <option value="completed">Transactions validées</option>
-            </select>
-          </div>
-          <div className="w-64">
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              Trier par date
-            </label>
-            <select
-              value={sortOrder}
-              onChange={(e) => setSortOrder(e.target.value as "asc" | "desc")}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-            >
-              <option value="desc">Plus proches en premier</option>
-              <option value="asc">Plus lointaines en premier</option>
-            </select>
+
+          {/* Deuxième ligne : Filtres Projet, Pôle, Catégorie */}
+          <div className="flex items-center gap-4">
+            <div className="flex-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Projet
+              </label>
+              <select
+                value={filterProjectId || ""}
+                onChange={(e) => setFilterProjectId(e.target.value ? parseInt(e.target.value) : null)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="">Tous les projets</option>
+                {projects.map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name} ({project.year})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Pôle
+              </label>
+              <select
+                value={filterPole}
+                onChange={(e) => setFilterPole(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="">Tous les pôles</option>
+                {uniquePoles.map((pole) => (
+                  <option key={pole} value={pole}>
+                    {pole}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex-1">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Catégorie
+              </label>
+              <select
+                value={filterCategory}
+                onChange={(e) => setFilterCategory(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
+              >
+                <option value="">Toutes les catégories</option>
+                {uniqueCategories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
         </div>
       </Card>
@@ -681,73 +828,97 @@ export const Transactions: React.FC = () => {
           <table className="w-full">
             <thead>
               <tr className="border-b border-gray-200">
-                <th className="text-left py-3 px-4 font-semibold text-gray-700">
-                  Date
-                </th>
-                <th className="text-left py-3 px-4 font-semibold text-gray-700">
-                  Projet
-                </th>
-                <th className="text-left py-3 px-4 font-semibold text-gray-700">
-                  Type
-                </th>
-                <th className="text-left py-3 px-4 font-semibold text-gray-700">
-                  Statut
-                </th>
-                <th className="text-right py-3 px-4 font-semibold text-gray-700">
-                  Montant
-                </th>
-                <th className="text-right py-3 px-4 font-semibold text-gray-700">
-                  Solde
-                </th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700">Date</th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700">Projet</th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700">Libellé/Type</th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700">Catégorie</th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700">Pôle</th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700">Statut</th>
+                <th className="text-right py-3 px-4 font-semibold text-gray-700">Recette</th>
+                <th className="text-right py-3 px-4 font-semibold text-gray-700">Dépense</th>
+                <th className="text-right py-3 px-4 font-semibold text-gray-700">Solde</th>
+                <th className="text-right py-3 px-4 font-semibold text-gray-700">Actions</th>
               </tr>
             </thead>
             <tbody>
-              {transactionsGroupedByProject.length === 0 ? (
+              {allTransactionsWithBalance.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center py-8 text-gray-500">
+                  <td colSpan={10} className="text-center py-8 text-gray-500">
                     Aucune transaction. Créez-en une pour commencer.
                   </td>
                 </tr>
               ) : (
-                transactionsGroupedByProject.map((row: any) => (
+                allTransactionsWithBalance.map((row: any) => (
                   <tr
                     key={row.id}
-                    className="border-b border-gray-100 hover:bg-gray-50"
+                    className={`border-b border-gray-100 hover:bg-gray-50 ${row.isGrouped ? 'bg-blue-50' : ''}`}
                   >
                     <td className="py-3 px-4 text-sm">
                       {formatDate(row.date)}
                     </td>
-                    <td className="py-3 px-4 text-sm font-medium">
-                      {row.projectName}
+                    <td className="py-3 px-4 text-sm">
+                      {row.isGrouped ? row.projectName : (row.project?.name || "-")}
+                    </td>
+                    <td className="py-3 px-4 text-sm">
+                      {row.isGrouped ? (
+                        <span className={`px-2 py-1 rounded text-xs font-medium ${
+                          row.type === 'Recette' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                        }`}>
+                          {row.type}
+                        </span>
+                      ) : (
+                        row.label || <span className="text-gray-400 italic">-</span>
+                      )}
+                    </td>
+                    <td className="py-3 px-4 text-sm">
+                      {row.isGrouped ? '-' : row.category}
+                    </td>
+                    <td className="py-3 px-4 text-sm">
+                      {row.isGrouped ? '-' : (row.pole || '-')}
                     </td>
                     <td className="py-3 px-4 text-sm">
                       <span className={`px-2 py-1 rounded text-xs font-medium ${
-                        row.type === 'Recette'
-                          ? 'bg-green-100 text-green-700'
-                          : 'bg-red-100 text-red-700'
-                      }`}>
-                        {row.type}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-sm">
-                      <span className={`px-2 py-1 rounded text-xs font-medium ${
-                        row.kind === 'forecast'
-                          ? 'bg-blue-100 text-blue-700'
-                          : 'bg-green-100 text-green-700'
+                        row.kind === 'forecast' ? 'bg-blue-100 text-blue-700' : 'bg-green-100 text-green-700'
                       }`}>
                         {row.kind === 'forecast' ? 'Prévisionnel' : 'Planifié'}
                       </span>
                     </td>
-                    <td className={`py-3 px-4 text-sm text-right font-semibold ${
-                      row.type === 'Recette' ? 'text-green-600' : 'text-red-600'
-                    }`}>
-                      {row.type === 'Recette'
-                        ? formatCurrency(row.income)
-                        : formatCurrency(row.expense)
-                      }
+                    <td className="py-3 px-4 text-sm text-right text-green-600 font-medium">
+                      {row.income > 0 ? formatCurrency(row.income) : "-"}
+                    </td>
+                    <td className="py-3 px-4 text-sm text-right text-red-600 font-medium">
+                      {row.expense > 0 ? formatCurrency(row.expense) : "-"}
                     </td>
                     <td className="py-3 px-4 text-sm text-right font-semibold">
                       {formatCurrency(row.calculatedBalance)}
+                    </td>
+                    <td className="py-3 px-4 text-right">
+                      {!row.isGrouped && (
+                        <div className="flex justify-end gap-2">
+                          {!showCompleted && (
+                            <Button
+                              onClick={() => handleValidateTransaction(row)}
+                              className="text-sm px-3 py-1 bg-blue-600 hover:bg-blue-700"
+                            >
+                              Valider
+                            </Button>
+                          )}
+                          <Button
+                            variant="secondary"
+                            onClick={() => handleEdit(row)}
+                            className="text-sm px-3 py-1"
+                          >
+                            Modifier
+                          </Button>
+                          <Button
+                            variant="danger"
+                            onClick={() => handleDeleteTransaction(row.id)}
+                            className="text-sm px-3 py-1"
+                          >
+                            Supprimer
+                          </Button>
+                        </div>
+                      )}
                     </td>
                   </tr>
                 ))
@@ -756,19 +927,19 @@ export const Transactions: React.FC = () => {
           </table>
         </div>
 
-        {transactionsGroupedByProject.length > 0 && (
+        {allTransactionsWithBalance.length > 0 && (
           <div className="mt-4 pt-4 border-t border-gray-200">
             <div className="flex justify-between items-center text-sm">
               <span className="text-gray-600">
-                Total: {transactionsGroupedByProject.length} ligne
-                {transactionsGroupedByProject.length > 1 ? "s" : ""}
+                Total: {allTransactionsWithBalance.length} ligne
+                {allTransactionsWithBalance.length > 1 ? "s" : ""}
               </span>
               <div className="flex gap-6">
                 <span className="text-green-600 font-medium">
                   Recettes:{" "}
                   {formatCurrency(
-                    transactionsGroupedByProject.reduce(
-                      (sum: number, t: any) => sum + t.income,
+                    allTransactionsWithBalance.reduce(
+                      (sum: number, t: any) => sum + (t.income || 0),
                       0,
                     ),
                   )}
@@ -776,8 +947,8 @@ export const Transactions: React.FC = () => {
                 <span className="text-red-600 font-medium">
                   Dépenses:{" "}
                   {formatCurrency(
-                    transactionsGroupedByProject.reduce(
-                      (sum: number, t: any) => sum + t.expense,
+                    allTransactionsWithBalance.reduce(
+                      (sum: number, t: any) => sum + (t.expense || 0),
                       0,
                     ),
                   )}
