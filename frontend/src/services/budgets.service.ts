@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { BudgetSnapshot } from '../types';
 
-const API_URL = 'http://localhost:3000';
+const API_URL = '/api';
 
 const getAuthHeader = () => {
   const token = localStorage.getItem('token');
