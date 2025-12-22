@@ -23,7 +23,6 @@ export const Layout: React.FC<LayoutProps> = ({ children }) => {
     { path: '/transactions', label: 'Transactions', icon: '💰' },
     { path: '/budgets', label: 'Budgets prévisionnels', icon: '📈' },
     { path: '/treasury', label: 'Plan de trésorerie', icon: '💵' },
-    { path: '/expenses', label: 'Soumissions de dépenses', icon: '📝' },
   ];
 
   const adminNavItems = [
