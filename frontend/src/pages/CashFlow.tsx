@@ -282,32 +282,6 @@ export const CashFlow: React.FC = () => {
                     })}
                   </tr>
 
-                  {/* Ligne de totaux des recettes */}
-                  <tr className="bg-green-50 font-semibold">
-                    <td className="py-3 px-3 sticky left-0 bg-green-50">TOTAL RECETTES</td>
-                    {months.map((month) => {
-                      const total = monthlyTotals.get(month);
-                      return (
-                        <td key={month} className="py-3 px-3 text-right text-green-700">
-                          {total ? formatCurrency(total.income) : '-'}
-                        </td>
-                      );
-                    })}
-                  </tr>
-
-                  {/* Ligne de totaux des dépenses */}
-                  <tr className="bg-red-50 font-semibold border-b-2 border-gray-300">
-                    <td className="py-3 px-3 sticky left-0 bg-red-50">TOTAL DÉPENSES</td>
-                    {months.map((month) => {
-                      const total = monthlyTotals.get(month);
-                      return (
-                        <td key={month} className="py-3 px-3 text-right text-red-700">
-                          {total ? formatCurrency(total.expense) : '-'}
-                        </td>
-                      );
-                    })}
-                  </tr>
-
                   {/* TITRE: RECETTES */}
                   {(rowGroups.revenueForecast.length > 0 || rowGroups.revenuePlanned.length > 0) && (
                     <tr className="bg-green-200 border-t-2 border-green-400">
@@ -385,6 +359,19 @@ export const CashFlow: React.FC = () => {
                     </>
                   )}
 
+                  {/* Ligne de totaux des recettes */}
+                  <tr className="bg-green-50 font-semibold border-t-2 border-green-300">
+                    <td className="py-3 px-3 sticky left-0 bg-green-50">TOTAL RECETTES</td>
+                    {months.map((month) => {
+                      const total = monthlyTotals.get(month);
+                      return (
+                        <td key={month} className="py-3 px-3 text-right text-green-700">
+                          {total ? formatCurrency(total.income) : '-'}
+                        </td>
+                      );
+                    })}
+                  </tr>
+
                   {/* TITRE: DÉPENSES */}
                   {(rowGroups.expenseForecast.length > 0 || rowGroups.expensePlanned.length > 0) && (
                     <tr className="bg-red-200 border-t-2 border-red-400">
@@ -461,6 +448,19 @@ export const CashFlow: React.FC = () => {
                       ))}
                     </>
                   )}
+
+                  {/* Ligne de totaux des dépenses */}
+                  <tr className="bg-red-50 font-semibold border-t-2 border-red-300">
+                    <td className="py-3 px-3 sticky left-0 bg-red-50">TOTAL DÉPENSES</td>
+                    {months.map((month) => {
+                      const total = monthlyTotals.get(month);
+                      return (
+                        <td key={month} className="py-3 px-3 text-right text-red-700">
+                          {total ? formatCurrency(total.expense) : '-'}
+                        </td>
+                      );
+                    })}
+                  </tr>
                 </>
               )}
             </tbody>

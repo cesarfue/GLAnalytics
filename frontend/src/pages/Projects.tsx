@@ -18,6 +18,7 @@ export const Projects: React.FC = () => {
     year: new Date().getFullYear(),
     paheko_id: '',
     status: 'active' as 'active' | 'archived',
+    forecastStartDate: '',
   });
 
   useEffect(() => {
@@ -45,6 +46,7 @@ export const Projects: React.FC = () => {
         year: formData.year,
         paheko_id: formData.paheko_id ? parseInt(formData.paheko_id) : undefined,
         status: formData.status,
+        forecastStartDate: formData.forecastStartDate || undefined,
       };
 
       if (editingProject) {
@@ -60,6 +62,7 @@ export const Projects: React.FC = () => {
         year: new Date().getFullYear(),
         paheko_id: '',
         status: 'active',
+        forecastStartDate: '',
       });
       loadProjects();
     } catch (err: any) {
@@ -74,6 +77,7 @@ export const Projects: React.FC = () => {
       year: project.year,
       paheko_id: project.paheko_id?.toString() || '',
       status: project.status,
+      forecastStartDate: project.forecastStartDate || '',
     });
     setShowCreateForm(true);
   };
@@ -86,6 +90,7 @@ export const Projects: React.FC = () => {
       year: new Date().getFullYear(),
       paheko_id: '',
       status: 'active',
+      forecastStartDate: '',
     });
   };
 
@@ -130,7 +135,7 @@ export const Projects: React.FC = () => {
       {showCreateForm && isAdmin && (
         <Card className="mb-6" title={editingProject ? 'Modifier le projet' : 'Créer un nouveau projet'}>
           <form onSubmit={handleCreateOrUpdate} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-4">
               <Input
                 label="Nom du projet"
                 value={formData.name}
@@ -144,6 +149,13 @@ export const Projects: React.FC = () => {
                 value={formData.year}
                 onChange={(e) => setFormData({ ...formData, year: parseInt(e.target.value) })}
                 required
+              />
+              <Input
+                type="date"
+                label="Date du projet"
+                value={formData.forecastStartDate}
+                onChange={(e) => setFormData({ ...formData, forecastStartDate: e.target.value })}
+                placeholder="Date de début"
               />
             </div>
 
@@ -188,6 +200,7 @@ export const Projects: React.FC = () => {
               <tr className="border-b border-gray-200">
                 <th className="text-left py-3 px-4 font-semibold text-gray-700">Nom</th>
                 <th className="text-left py-3 px-4 font-semibold text-gray-700">Année</th>
+                <th className="text-left py-3 px-4 font-semibold text-gray-700">Date</th>
                 <th className="text-left py-3 px-4 font-semibold text-gray-700">ID Paheko</th>
                 <th className="text-left py-3 px-4 font-semibold text-gray-700">Statut</th>
                 {isAdmin && (
@@ -198,7 +211,7 @@ export const Projects: React.FC = () => {
             <tbody>
               {projects.length === 0 ? (
                 <tr>
-                  <td colSpan={isAdmin ? 5 : 4} className="text-center py-8 text-gray-500">
+                  <td colSpan={isAdmin ? 6 : 5} className="text-center py-8 text-gray-500">
                     {isAdmin
                       ? 'Aucun projet. Créez-en un pour commencer.'
                       : 'Aucun projet disponible.'}
@@ -209,6 +222,9 @@ export const Projects: React.FC = () => {
                   <tr key={project.id} className="border-b border-gray-100 hover:bg-gray-50">
                     <td className="py-3 px-4 font-medium">{project.name}</td>
                     <td className="py-3 px-4">{project.year}</td>
+                    <td className="py-3 px-4">
+                      {project.forecastStartDate ? new Date(project.forecastStartDate).toLocaleDateString('fr-FR') : <span className="text-gray-400">-</span>}
+                    </td>
                     <td className="py-3 px-4">
                       {project.paheko_id || <span className="text-gray-400">-</span>}
                     </td>
