@@ -231,11 +231,17 @@ export const CashFlow: React.FC = () => {
             onChange={(e) => setSelectedProjectId(e.target.value ? parseInt(e.target.value) : null)}
           >
             <option value="">Tous les projets</option>
-            {projects.filter(p => p.status === 'active').map((project) => (
-              <option key={project.id} value={project.id}>
-                {project.name} ({project.year})
-              </option>
-            ))}
+            {projects
+              .filter(p => p.status === 'active')
+              .filter((project, index, self) => {
+                // Dédupliquer par ID
+                return index === self.findIndex(p => p.id === project.id);
+              })
+              .map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name} ({project.year})
+                </option>
+              ))}
           </select>
         </div>
       </Card>

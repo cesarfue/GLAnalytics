@@ -580,6 +580,11 @@ export const Transactions: React.FC = () => {
                     return code.startsWith("7");
                   }
                 })
+                .filter((category, index, self) => {
+                  // Dédupliquer par code et label
+                  const key = `${category.code} - ${category.label}`;
+                  return index === self.findIndex(c => `${c.code} - ${c.label}` === key);
+                })
                 .map((category) => (
                   <option
                     key={category.id}
@@ -608,11 +613,16 @@ export const Transactions: React.FC = () => {
               }
             >
               <option value="">Aucun projet</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name} ({project.year})
-                </option>
-              ))}
+              {projects
+                .filter((project, index, self) => {
+                  // Dédupliquer par ID
+                  return index === self.findIndex(p => p.id === project.id);
+                })
+                .map((project) => (
+                  <option key={project.id} value={project.id}>
+                    {project.name} ({project.year})
+                  </option>
+                ))}
             </select>
           </div>
 
